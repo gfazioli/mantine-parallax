@@ -1,3 +1,5 @@
+import { Table, Text } from '@mantine/core';
+import { IconCheck, IconX } from '@tabler/icons-react';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
@@ -16,6 +18,197 @@ You can import styles within a layer `@layer mantine-parallax` by importing `@gf
 ```tsx
 import '@gfazioli/mantine-parallax/styles.layer.css';
 ```
+
+## Comparison with Mantine core Tilt
+
+Since version 9.9, Mantine core ships a first-party [Tilt](https://mantine.dev/core/tilt/) component and a [useTilt](https://mantine.dev/hooks/use-tilt/) hook. The basics overlap — the card follows the pointer, returns to rest when the pointer leaves, layers shift by depth and a glare follows the pointer — but the two make different trade-offs.
+
+export const Yes = () => <IconCheck size={20} stroke={2.5} color="var(--mantine-color-teal-6)" aria-label="Supported" />;
+
+export const No = () => <IconX size={18} stroke={2} color="var(--mantine-color-red-6)" aria-label="Not available" />;
+
+export const Cap = ({ title, note }) => (
+  <>
+    <Text size="sm" fw={500}>{title}</Text>
+    {note && <Text size="xs" c="dimmed">{note}</Text>}
+  </>
+);
+
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Capability</Table.Th>
+      <Table.Th ta="center" w={140}>Parallax</Table.Th>
+      <Table.Th ta="center" w={140}>Core Tilt</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td><Cap title="Works with any Mantine 9" note="Parallax needs @mantine/core and @mantine/hooks 9.0 or newer — Tilt and useTilt ship with 9.9" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="The card itself is the component" note="component turns the tilting card into a link, a button or any component, and className, bg, padding and ref land on that card — Tilt renders a div and tilts an inner element, so the visible card is a child you pass in" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Light" note="lightEffect paints a radial or linear gradient that follows the pointer, with lightColor (theme colors too), lightIntensity, lightSize, lightGradientAngle and lightOverlay" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Dynamic shadow" note="shadowEffect moves a box-shadow against the rotation, with shadowColor (theme colors too), shadowBlur and shadowOffset" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Background image parallax" note="backgroundImage with backgroundParallax shifts the image as the card rotates, scaled by backgroundParallaxThreshold" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Spring physics and custom easing" note="springEffect swaps the CSS transition for a damped spring with overshoot (springStiffness 150, springDamping 12), and transitionEasing takes any CSS timing function — Tilt always eases with ease-out" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Touch drag" note="Dragging a finger across the card tilts it (touchEnabled, on by default); the card sets touch-action: none, so a swipe that starts on it does not scroll the page — Tilt reads the pointer from mouse events only" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="iOS motion permission" note="With gyroscopeEnabled, Parallax asks iOS 13+ for motion access on the first tap — with Tilt, the app calls DeviceOrientationEvent.requestPermission() itself" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Keyboard control" note="keyboardEnabled makes the card focusable: the arrow keys tilt it by keyboardStep degrees (5 by default) and Escape resets it — Tilt does not react to the keyboard" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Resting pose and scroll-driven tilt" note="initialRotationX, initialRotationY, initialRotationZ, initialSkewX, initialSkewY and initialPerspective set the pose at rest; feed them from useWindowScroll to tilt the card as the page scrolls — Tilt rests flat" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Hover zoom" note="hoverScale scales the card while it is active, e.g. 1.05" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Inverted direction" note="invertRotation brings the edge under the pointer toward the viewer instead of away — Tilt has no prop for it; the adjust functions of useTilt can invert the values in a component of your own" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Rotation callback" note="onRotationChange reports rotateX, rotateY and isHovering on every update — Tilt has no callback; useTilt returns the values to a component of your own" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Disabled state" note="disabled turns the effect off without unmounting the card — Tilt has no disabled prop" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Pointer tilt" note="Both rotate the card from the pointer position, the edge under the pointer moving away from the viewer. In Tilt, maxRotate is the angle at the edge (15° by default); in Parallax, threshold is the range across the card (40, so 20° at the edge) and maxRotation clamps any input" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Perspective" note="perspective in both, 1000 by default: px in a perspective() of the card's transform here, where 10000 or more turns it off; a CSS perspective on the untilted root in Tilt" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Reset on leave" note="resetOnLeave in both, true by default. Parallax returns to its resting pose, Tilt returns flat" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Transition durations" note="transitionDuration in both, with different meanings: in Tilt it times the moves (150 ms) and the return takes twice as long; in Parallax it times the return (300 ms) and the moves take a third of it (100 ms)" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Layers" note="Tilt.Layer and Parallax.Layer, both with depth (1 by default) and both shifting toward the pointer. Tilt.Layer moves depth × shift px at the edge (shift is 20); Parallax.Layer moves depth px per degree of rotation, so 20 px at the edge with the default threshold. Parallax also keeps the older contentParallax prop" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Glare" note="withGlare in Tilt: a white radial highlight, visible at rest too, restyled through the ::before of the glare selector. glareEffect in Parallax: a band that turns with the pointer and fades in on hover, with glareColor (theme colors too), glareMaxOpacity, glareSize, and glareOverlay to put it behind the content" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Device orientation" note="Parallax: opt-in with gyroscopeEnabled, measured from how the device was held at the first reading and scaled by gyroscopeSensitivity. Tilt: always on where the browser sends orientation events, mapped from the absolute beta and gamma angles, and from the first reading on it no longer follows the mouse" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Reduced motion" note="Both stay still with prefers-reduced-motion: reduce; Parallax also drops its transitions" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Styles API" note="Both: classNames, styles, vars, radius, unstyled, mod and theme default props. Selectors root, content, light and glare here, with --parallax-radius; root, content, glare and layer in Tilt, with --tilt-perspective and --tilt-radius, and data-track-window and data-glare on its root. The content of Tilt, the element that rotates, matches the root of Parallax" /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Follow the pointer across the page" note="trackWindow makes Tilt follow the pointer anywhere on the page, clamped to maxRotate — Parallax reacts while the pointer is over the card" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Separate return duration" note="resetTransitionDuration times the return independently of the moves — in Parallax the moves always take a third of transitionDuration" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Perspective as any CSS value" note="The perspective of Tilt takes a CSS string (40rem, 50vw) and turns numbers into rem, so it follows --mantine-scale — Parallax takes a number of px" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Steady target for your own handlers" note="Tilt puts your props (onMouseEnter, onClick, ref) on its untilted root and rotates an inner element, so a hover handler sees a box that does not move. Parallax puts them on the tilting card, where a leave can fire near the edge that tilts away: wrap the card to track hover" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="attributes prop" note="Tilt passes attributes to its inner elements, e.g. a data-testid on content — Parallax does not support attributes" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Layer in the Styles API" note="Tilt.Layer has a layer selector, styled from the classNames of Tilt or its own, and a typed ref — Parallax.Layer takes className and style" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td><Cap title="Headless hook" note="useTilt in @mantine/hooks returns roll, tilt and the input source for any element, with adjust functions per source — Parallax exports useParallaxContext, which works inside a Parallax only" /></Table.Td>
+      <Table.Td ta="center"><No /></Table.Td>
+      <Table.Td ta="center"><Yes /></Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
+
+**When to use which.** Reach for the core `Tilt` for a plain hover tilt with a glare and a few layers, with nothing extra to install, or when the card should follow the pointer across the whole page. Reach for `Parallax` when the tilt is part of a look — light, a moving shadow, a background that shifts, spring motion — when it has to answer a finger, the keyboard or the gyroscope on iOS, when the card itself is a link or a button, or when your app runs a Mantine 9 release older than 9.9.
+
+### Moving from Tilt
+
+- `maxRotate={n}` → `threshold={2 * n}`: Parallax's threshold is the range across the card, so the angle at the edge is half of it.
+- `perspective` → `perspective`, in px; a CSS string is not accepted.
+- `resetTransitionDuration` → `transitionDuration`; the moves then take a third of it, so Tilt's defaults (150 ms moves, 300 ms return) become 100 ms and 300 ms.
+- `withGlare` → `glareEffect`.
+- `resetOnLeave` and `radius` keep their names.
+- `<Tilt.Layer depth={d} shift={s}>` → `<Parallax.Layer depth={(d * s) / 20}>` with the default `threshold` of 40; in general, divide `d * s` by half the threshold.
+- `classNames={{ content: '…' }}` → `classNames={{ root: '…' }}`: the element that rotates is Tilt's `content` and Parallax's `root`.
+- Tilt is `inline-block` and shrinks to its content; Parallax fills the width of its container, so set `w` on it.
+- `trackWindow` has no equivalent.
 
 ## Usage
 
