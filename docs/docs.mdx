@@ -49,12 +49,12 @@ export const Cap = ({ title, note }) => (
       <Table.Td ta="center"><No /></Table.Td>
     </Table.Tr>
     <Table.Tr>
-      <Table.Td><Cap title="The card itself is the component" note="component turns the tilting card into a link, a button or any component, and className, bg, padding and ref land on that card — Tilt renders a div and tilts an inner element, so the visible card is a child you pass in" /></Table.Td>
+      <Table.Td><Cap title="The card itself is the component" note="Both wrap the tilting element in a plain div. In Parallax, component, className, bg, padding and ref land on the tilting card, so the card can be a link or a button (w and h go to the wrapper). In Tilt they land on the untilted root, and the element that tilts is always a div" /></Table.Td>
       <Table.Td ta="center"><Yes /></Table.Td>
       <Table.Td ta="center"><No /></Table.Td>
     </Table.Tr>
     <Table.Tr>
-      <Table.Td><Cap title="Light" note="lightEffect paints a radial or linear gradient that follows the pointer, with lightColor (theme colors too), lightIntensity, lightSize, lightGradientAngle and lightOverlay" /></Table.Td>
+      <Table.Td><Cap title="Light" note="lightEffect paints a radial or linear gradient that follows the pointer, with lightColor (theme colors too), lightIntensity, lightSize, lightGradientAngle and lightOverlay — the closest thing in Tilt is its glare (below), a fixed white radial highlight with no options" /></Table.Td>
       <Table.Td ta="center"><Yes /></Table.Td>
       <Table.Td ta="center"><No /></Table.Td>
     </Table.Tr>
@@ -149,7 +149,7 @@ export const Cap = ({ title, note }) => (
       <Table.Td ta="center"><Yes /></Table.Td>
     </Table.Tr>
     <Table.Tr>
-      <Table.Td><Cap title="Reduced motion" note="Both stay still with prefers-reduced-motion: reduce; Parallax also drops its transitions" /></Table.Td>
+      <Table.Td><Cap title="Reduced motion" note="Both ignore the pointer and the device with prefers-reduced-motion: reduce. Parallax also drops its transitions, but a resting pose you drive from scroll still follows it" /></Table.Td>
       <Table.Td ta="center"><Yes /></Table.Td>
       <Table.Td ta="center"><Yes /></Table.Td>
     </Table.Tr>
@@ -196,18 +196,22 @@ export const Cap = ({ title, note }) => (
   </Table.Tbody>
 </Table>
 
-**When to use which.** Reach for the core `Tilt` for a plain hover tilt with a glare and a few layers, with nothing extra to install, or when the card should follow the pointer across the whole page. Reach for `Parallax` when the tilt is part of a look — light, a moving shadow, a background that shifts, spring motion — when it has to answer a finger, the keyboard or the gyroscope on iOS, when the card itself is a link or a button, or when your app runs a Mantine 9 release older than 9.9.
+**When to use which.** Reach for the core `Tilt` for a plain hover tilt with a glare and a few layers, with nothing extra to install, or when the card should follow the pointer across the whole page. Reach for `Parallax` when the tilt is part of a look — light, a moving shadow, a background that shifts, spring motion — when it has to answer a finger or the keyboard, or has to ask iOS for motion access itself, when the card itself is a link or a button, or when your app runs a Mantine 9 release older than 9.9.
 
 ### Moving from Tilt
 
-- `maxRotate={n}` → `threshold={2 * n}`: Parallax's threshold is the range across the card, so the angle at the edge is half of it.
+- `maxRotate={n}` → `threshold={2 * n}`: Parallax's threshold is the range across the card, so the angle at the edge is half of it. Tilt's default of 15° is `threshold={30}`; Parallax's own default, 40, tilts 20°.
 - `perspective` → `perspective`, in px; a CSS string is not accepted.
 - `resetTransitionDuration` → `transitionDuration`; the moves then take a third of it, so Tilt's defaults (150 ms moves, 300 ms return) become 100 ms and 300 ms.
-- `withGlare` → `glareEffect`.
+- `transitionDuration` exists in both with a different meaning: Tilt's sets the moves, Parallax's the return. Tilt's `transitionDuration={t}` alone becomes `transitionDuration={2 * t}`, which keeps the return at `2 * t`.
+- `withGlare` → `lightEffect` with `lightOverlay` for the same radial highlight that follows the pointer (raise `lightColor`: the default is fainter), or `glareEffect` for a band that appears on hover.
 - `resetOnLeave` and `radius` keep their names.
-- `<Tilt.Layer depth={d} shift={s}>` → `<Parallax.Layer depth={(d * s) / 20}>` with the default `threshold` of 40; in general, divide `d * s` by half the threshold.
+- `<Tilt.Layer depth={d} shift={s}>` → `<Parallax.Layer depth={(d * s) / 20}>` with the default `threshold` of 40; in general, divide `d * s` by half the threshold (15 with `threshold={30}`).
 - `classNames={{ content: '…' }}` → `classNames={{ root: '…' }}`: the element that rotates is Tilt's `content` and Parallax's `root`.
 - Tilt is `inline-block` and shrinks to its content; Parallax fills the width of its container, so set `w` on it.
+- Device orientation: Tilt follows it always, Parallax only with `gyroscopeEnabled`. Tilt reaches the edge angle at 45° of device tilt, so `gyroscopeSensitivity={n / 45}` with `maxRotation={n}` comes close, and its front-to-back direction is the opposite of Parallax's (`invertRotation` flips both axes).
+- Touch: Parallax tilts on a finger drag and sets `touch-action: none` on the card, so a swipe that starts on it no longer scrolls the page; `touchEnabled={false}` keeps Tilt's behaviour.
+- Handlers, `className` and `ref` move from Tilt's untilted root to the tilting card (see "The card itself is the component" above).
 - `trackWindow` has no equivalent.
 
 ## Usage
