@@ -1,6 +1,6 @@
 # Mantine Parallax Component
 
-<img alt="Mantine Parallax" src="https://github.com/gfazioli/mantine-parallax/blob/master/logo.jpeg" />
+<img alt="Mantine Parallax" src="https://mantine-extensions.vercel.app/images/mantine-parallax.jpeg" />
 
 <div align="center">
 
@@ -90,6 +90,3 @@ Open source thrives when those who benefit can give back—even a small monthly 
 Your help truly matters.
 
 💚 [Become a sponsor](https://github.com/sponsors/gfazioli?o=esc) today and help me keep this project reliable, up‑to‑date, and growing for everyone.
-
----
-https://github.com/user-attachments/assets/a44d9e9f-e3bc-4ff4-9f47-a4fde13c048b
