@@ -57,11 +57,18 @@ export function installFrameQueue(): FrameQueue {
   return {
     flush: (times = 1) => {
       for (let i = 0; i < times; i += 1) {
-        const callbacks = [...queue.values()];
-        queue.clear();
+        // The frames queued now run this round, unless an earlier one cancels them; frames they
+        // queue wait for the next round
+        const ids = [...queue.keys()];
         now += 16;
         act(() => {
-          callbacks.forEach((cb) => cb(now));
+          ids.forEach((id) => {
+            const cb = queue.get(id);
+            if (cb) {
+              queue.delete(id);
+              cb(now);
+            }
+          });
         });
       }
     },
@@ -88,6 +95,38 @@ export function mockReducedMotion() {
   })) as unknown as typeof window.matchMedia;
   return () => {
     window.matchMedia = original;
+  };
+}
+
+/** A `prefers-reduced-motion` that the test turns on and off, as the OS setting would. */
+export function switchableReducedMotion() {
+  const original = window.matchMedia;
+  let on = false;
+  const listeners = new Set<(event: { matches: boolean }) => void>();
+  window.matchMedia = ((query: string) => ({
+    get matches() {
+      return query.includes('prefers-reduced-motion') && on;
+    },
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: (_type: string, cb: (event: { matches: boolean }) => void) =>
+      listeners.add(cb),
+    removeEventListener: (_type: string, cb: (event: { matches: boolean }) => void) =>
+      listeners.delete(cb),
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  return {
+    set: (next: boolean) => {
+      on = next;
+      act(() => {
+        listeners.forEach((cb) => cb({ matches: next }));
+      });
+    },
+    restore: () => {
+      window.matchMedia = original;
+    },
   };
 }
 
