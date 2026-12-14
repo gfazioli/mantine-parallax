@@ -1,6 +1,6 @@
 .root {
-  --parallax-shadow-color: light-dark(rgba(15, 18, 40, 0.3), rgba(0, 0, 0, 0.62));
-  --parallax-shadow-ambient: light-dark(rgba(15, 18, 40, 0.12), rgba(0, 0, 0, 0.45));
+  --parallax-shadow-color: light-dark(rgba(15, 18, 40, 0.3), rgba(0, 0, 0, 0.8));
+  --parallax-shadow-ambient: light-dark(rgba(15, 18, 40, 0.12), rgba(0, 0, 0, 0.5));
 
   display: flex;
   width: 100%;
@@ -91,11 +91,19 @@
     }
   }
 
+  /* A spot with a cos-squared falloff: half strength at glareSize, as a percentage of the card's
+     shorter side (closest-side of a layer twice the card), gone at twice that, with no rim */
   &[data-type='spot']::before {
+    --_c: var(--parallax-glare-color, #fff);
+    --_s: var(--parallax-glare-size, 30%);
+
     background: radial-gradient(
-      circle at 50% 50%,
-      var(--parallax-glare-color, rgba(255, 255, 255, 0.4)),
-      rgba(255, 255, 255, 0) calc(var(--parallax-glare-size, 30%) * 0.5)
+      circle closest-side at 50% 50%,
+      var(--_c) 0%,
+      color-mix(in srgb, var(--_c) 85%, transparent) calc(var(--_s) * 0.5),
+      color-mix(in srgb, var(--_c) 50%, transparent) var(--_s),
+      color-mix(in srgb, var(--_c) 15%, transparent) calc(var(--_s) * 1.5),
+      transparent calc(var(--_s) * 2)
     );
     transform: translate(
       calc((var(--parallax-pointer-x, 50) - 50) * 0.5%),
@@ -103,16 +111,27 @@
     );
   }
 
+  /* A streak 20 degrees off vertical with a thin second line, the way glass shows two reflections.
+     It travels against the pointer: the edge that rises toward the viewer catches the light. */
   &[data-type='sheen']::before {
+    --_c: var(--parallax-glare-color, #fff);
+    --_s: var(--parallax-glare-size, 30%);
+
+    inset: 0 -50%;
     background: linear-gradient(
-      115deg,
-      rgba(255, 255, 255, 0) calc(50% - var(--parallax-glare-size, 30%) * 0.25),
-      var(--parallax-glare-color, rgba(255, 255, 255, 0.4)) 50%,
-      rgba(255, 255, 255, 0) calc(50% + var(--parallax-glare-size, 30%) * 0.25)
+      110deg,
+      transparent calc(50% - var(--_s) * 0.25),
+      color-mix(in srgb, var(--_c) 35%, transparent) calc(50% - var(--_s) * 0.12),
+      var(--_c) 50%,
+      color-mix(in srgb, var(--_c) 35%, transparent) calc(50% + var(--_s) * 0.12),
+      transparent calc(50% + var(--_s) * 0.25),
+      transparent calc(50% + var(--_s) * 0.31),
+      color-mix(in srgb, var(--_c) 45%, transparent) calc(50% + var(--_s) * 0.34),
+      transparent calc(50% + var(--_s) * 0.37)
     );
     transform: translate(
-      calc(var(--parallax-ratio-x, 0) * 20%),
-      calc(var(--parallax-ratio-y, 0) * 20%)
+      calc(var(--parallax-ratio-x, 0) * -24% + var(--parallax-ratio-y, 0) * -6%),
+      0
     );
   }
 }
