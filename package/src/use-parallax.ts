@@ -115,6 +115,14 @@ interface Point {
 
 const REST_POINTER: Point = { x: 50, y: 50 };
 
+/** Cancels the animation frame a ref holds, if any, and clears the ref. */
+function cancelFrame(ref: { current: number }) {
+  if (ref.current) {
+    cancelAnimationFrame(ref.current);
+    ref.current = 0;
+  }
+}
+
 /** Light/glare position for a rotation that has no pointer (gyroscope, keyboard). */
 function pointerFromRotation(rotateX: number, rotateY: number): Point {
   return {
@@ -349,10 +357,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
 
   const deactivate = useCallback(() => {
     // Cancel a pending frame first, so it cannot tilt the card after the leave
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
+    cancelFrame(rafRef);
 
     const wasActive = isActiveRef.current;
     setActive(false);
@@ -594,10 +599,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       }
       e.preventDefault();
       // The keys take over: a pointer frame still queued must not restore the pointer's tilt
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
+      cancelFrame(rafRef);
 
       activate('keyboard');
       if (still) {
@@ -721,10 +723,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     return () => {
       listeners.forEach(([type, fn]) => node.removeEventListener(type, fn));
       // A frame queued for this element must not measure it once the ref moved on
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
+      cancelFrame(rafRef);
     };
   }, [node]);
 
@@ -799,14 +798,8 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
   const wasStillRef = useRef(still);
   useEffect(() => {
     if (still && !wasStillRef.current) {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
-      if (springRafRef.current) {
-        cancelAnimationFrame(springRafRef.current);
-        springRafRef.current = 0;
-      }
+      cancelFrame(rafRef);
+      cancelFrame(springRafRef);
       targetRotationRef.current = { x: 0, y: 0 };
       springPositionRef.current = { x: 0, y: 0 };
       springVelocityRef.current = { x: 0, y: 0 };
