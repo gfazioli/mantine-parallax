@@ -1,76 +1,68 @@
-import { Parallax, ParallaxProps } from '@gfazioli/mantine-parallax';
-import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
-import { useWindowScroll } from '@mantine/hooks';
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+import { clamp, useWindowScroll } from '@mantine/hooks';
 import { MantineDemo } from '@mantinex/demo';
+import { useEffect, useRef, useState } from 'react';
 
-function Demo(props: ParallaxProps) {
+function Demo() {
+  const ref = useRef<HTMLDivElement>(null);
   const [scroll] = useWindowScroll();
+  const [rotationX, setRotationX] = useState(0);
+
+  // The card lies flat in the middle of the window and leans as it moves away from it
+  useEffect(() => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) {
+      const offset = rect.top + rect.height / 2 - window.innerHeight / 2;
+      setRotationX(clamp(offset / 8, -50, 50));
+    }
+  }, [scroll.y]);
 
   return (
-    <Center w="100%" h={500}>
-      <Parallax {...props} initialRotationX={(scroll.y - 4400) / 10} w={400}>
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord landscapes with tours and
-            activities on and around the fjords of Norway
+    <Center ref={ref} h={400}>
+      <Parallax w={{ base: '100%', xs: 320 }} radius="lg" initialRotationX={rotationX}>
+        <Paper shadow="md" radius="lg" p="xl" withBorder>
+          <Title order={3}>Scroll</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Scroll the page: the card lies flat in the middle of the window and leans as it moves
+            away from it.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
-        </Card>
+        </Paper>
       </Parallax>
     </Center>
   );
 }
 
 const code = `
+import { useEffect, useRef, useState } from 'react';
 import { Parallax } from '@gfazioli/mantine-parallax';
-import { useWindowScroll } from "@mantine/hooks";
+import { Center, Paper, Text, Title } from '@mantine/core';
+import { clamp, useWindowScroll } from '@mantine/hooks';
 
 function Demo() {
+  const ref = useRef<HTMLDivElement>(null);
   const [scroll] = useWindowScroll();
+  const [rotationX, setRotationX] = useState(0);
+
+  // The card lies flat in the middle of the window and leans as it moves away from it
+  useEffect(() => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) {
+      const offset = rect.top + rect.height / 2 - window.innerHeight / 2;
+      setRotationX(clamp(offset / 8, -50, 50));
+    }
+  }, [scroll.y]);
 
   return (
-    <Center w="100%" h={500}>
-      <Parallax initialRotationX={(scroll.y - 4400) / 10} w={400}>
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord
-            landscapes with tours and activities on and around the fjords of
-            Norway
+    <Center ref={ref} h={400}>
+      <Parallax w={{ base: '100%', xs: 320 }} radius="lg" initialRotationX={rotationX}>
+        <Paper shadow="md" radius="lg" p="xl" withBorder>
+          <Title order={3}>Scroll</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Scroll the page: the card lies flat in the middle of the window
+            and leans as it moves away from it.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
-        </Card>
+        </Paper>
       </Parallax>
     </Center>
   );

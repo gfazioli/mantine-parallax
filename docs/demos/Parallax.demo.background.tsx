@@ -7,8 +7,10 @@ function Demo(props: ParallaxProps) {
     <Center w="100%" h={400}>
       <Parallax
         {...props}
-        w={400}
+        w={{ base: '100%', xs: 400 }}
         h={300}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
         backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
       />
     </Center>
@@ -17,14 +19,17 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center } from '@mantine/core';
 
 function Demo() {
   return (
     <Center w="100%" h={400}>
       <Parallax
         {{props}}
-        w={400}
+        w={{ base: '100%', xs: 400 }}
         h={300}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
         backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
       />
     </Center>

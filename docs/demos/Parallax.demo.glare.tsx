@@ -1,34 +1,31 @@
 import { Parallax, ParallaxProps } from '@gfazioli/mantine-parallax';
-import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
+import { Center, Stack, Text, Title } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 
 function Demo(props: ParallaxProps) {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {...props} w={400} radius="md">
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord landscapes with tours and
-            activities on and around the fjords of Norway
+    <Center w="100%" h={400}>
+      <Parallax
+        {...props}
+        w={{ base: '100%', xs: 320 }}
+        h={280}
+        p="xl"
+        radius="lg"
+        threshold={24}
+        glareEffect
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bg="linear-gradient(135deg, var(--mantine-color-indigo-6), var(--mantine-color-grape-6))"
+      >
+        <Stack justify="flex-end" h="100%" gap={4}>
+          <Title order={3} c="white">
+            Glare and light
+          </Title>
+          <Text c="white" size="sm">
+            Switch the glare type and move the pointer across the card.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
-        </Card>
+        </Stack>
       </Parallax>
     </Center>
   );
@@ -36,35 +33,32 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Stack, Text, Title } from '@mantine/core';
 
 function Demo() {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {{props}} w={400} radius="md">
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord
-            landscapes with tours and activities on and around the fjords
-            of Norway
+    <Center w="100%" h={400}>
+      <Parallax
+        {{props}}
+        w={{ base: '100%', xs: 320 }}
+        h={280}
+        p="xl"
+        radius="lg"
+        threshold={24}
+        glareEffect
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bg="linear-gradient(135deg, var(--mantine-color-indigo-6), var(--mantine-color-grape-6))"
+      >
+        <Stack justify="flex-end" h="100%" gap={4}>
+          <Title order={3} c="white">
+            Glare and light
+          </Title>
+          <Text c="white" size="sm">
+            Switch the glare type and move the pointer across the card.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
-        </Card>
+        </Stack>
       </Parallax>
     </Center>
   );
@@ -77,22 +71,15 @@ export const glare: MantineDemo = {
   code,
   controls: [
     {
-      prop: 'glareEffect',
-      type: 'boolean',
-      initialValue: true,
-      libraryValue: false,
-    },
-    {
-      prop: 'glareOverlay',
-      type: 'boolean',
-      initialValue: true,
-      libraryValue: true,
-    },
-    {
-      type: 'color',
-      prop: 'glareColor',
-      initialValue: 'rgba(255, 255, 255, 0.4)',
-      libraryValue: 'rgba(255, 255, 255, 0.4)',
+      prop: 'glareType',
+      type: 'segmented',
+      data: [
+        { label: 'Band', value: 'band' },
+        { label: 'Spot', value: 'spot' },
+        { label: 'Sheen', value: 'sheen' },
+      ],
+      initialValue: 'spot',
+      libraryValue: 'band',
     },
     {
       prop: 'glareMaxOpacity',
@@ -113,13 +100,13 @@ export const glare: MantineDemo = {
       step: 1,
     },
     {
-      prop: 'lightEffect',
+      prop: 'glareOverlay',
       type: 'boolean',
       initialValue: true,
-      libraryValue: false,
+      libraryValue: true,
     },
     {
-      prop: 'shadowEffect',
+      prop: 'lightEffect',
       type: 'boolean',
       initialValue: true,
       libraryValue: false,

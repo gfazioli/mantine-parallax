@@ -8,8 +8,16 @@ function Demo() {
 
   return (
     <Stack align="center" gap="md">
-      <Center w="100%" h={300}>
-        <Parallax w={300} lightEffect lightOverlay onRotationChange={setInfo} radius="md">
+      <Center w="100%" h={260}>
+        <Parallax
+          w={{ base: '100%', xs: 300 }}
+          radius="md"
+          lightEffect
+          lightOverlay
+          lightMotion="transform"
+          style={{ '--parallax-light-rest-opacity': 0 }}
+          onRotationChange={setInfo}
+        >
           <Card shadow="sm" padding="lg" radius="md" withBorder>
             <Text fw={500}>Hover this card</Text>
             <Text size="sm" c="dimmed">
@@ -33,14 +41,23 @@ function Demo() {
 const code = `
 import { useState } from 'react';
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Badge, Card, Center, Code, Group, Stack, Text } from '@mantine/core';
 
 function Demo() {
   const [info, setInfo] = useState({ rotateX: 0, rotateY: 0, isHovering: false });
 
   return (
     <Stack align="center" gap="md">
-      <Center w="100%" h={300}>
-        <Parallax w={300} lightEffect lightOverlay onRotationChange={setInfo} radius="md">
+      <Center w="100%" h={260}>
+        <Parallax
+          w={{ base: '100%', xs: 300 }}
+          radius="md"
+          lightEffect
+          lightOverlay
+          lightMotion="transform"
+          style={{ '--parallax-light-rest-opacity': 0 }}
+          onRotationChange={setInfo}
+        >
           <Card shadow="sm" padding="lg" radius="md" withBorder>
             <Text fw={500}>Hover this card</Text>
             <Text size="sm" c="dimmed">
