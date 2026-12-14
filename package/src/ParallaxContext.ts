@@ -11,12 +11,14 @@ export interface ParallaxContextValue {
   transitionEasing: string;
   prefersReducedMotion: boolean | undefined;
   springEffect: boolean;
+  // Optional so that a value built by hand for ParallaxProvider before 4.1.0 still type-checks;
+  // Parallax always provides them.
   /** The angle at the card's edge, threshold / 2. */
-  edgeAngle: number;
+  edgeAngle?: number;
   /** Styles API of the parent Parallax, used by Parallax.Layer. */
-  getStyles: GetStylesApi<ParallaxFactory>;
+  getStyles?: GetStylesApi<ParallaxFactory>;
   /** Registers a layer lifted with z; returns its unregister function. */
-  registerZLayer: () => () => void;
+  registerZLayer?: () => () => void;
 }
 
 export const [ParallaxProvider, useParallaxContext] = createSafeContext<ParallaxContextValue>(

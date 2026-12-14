@@ -2,6 +2,8 @@ import { render } from '@mantine-tests/core';
 import { fireEvent } from '@testing-library/react';
 import React, { act, createRef } from 'react';
 import { Parallax } from './Parallax';
+import { ParallaxProvider } from './ParallaxContext';
+import { ParallaxLayer } from './ParallaxLayer';
 import {
   getBoxes,
   installDeviceOrientation,
@@ -1015,5 +1017,31 @@ describe('#88 reducedMotionFeedback', () => {
     });
     expect(root.style.transform).toContain('rotateX(0deg)');
     expect(onHoverChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('ParallaxProvider value from 4.0', () => {
+  it('a hand-built provider value without the 4.1.0 fields still renders a layer', () => {
+    const { container } = render(
+      <ParallaxProvider
+        value={{
+          rotation: { x: 10, y: 10 },
+          isHovering: true,
+          perspectiveValue: '1000px',
+          hoverDuration: 100,
+          restDuration: 300,
+          transitionEasing: 'ease-out',
+          prefersReducedMotion: false,
+          springEffect: false,
+        }}
+      >
+        <ParallaxLayer depth={2} z={10}>
+          layer
+        </ParallaxLayer>
+      </ParallaxProvider>
+    );
+    const layer = container.querySelector('div[style*="translateX"]') as HTMLElement;
+    expect(layer).not.toBeNull();
+    expect(layer.style.transform).toBe('translateX(20px) translateY(-20px) translateZ(10px)');
   });
 });
