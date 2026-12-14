@@ -3,8 +3,6 @@ import { IconCheck, IconX } from '@tabler/icons-react';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
-<Demo data={demos.hero} />
-
 ## Installation
 
 <InstallScript packages="@gfazioli/mantine-parallax" />
@@ -220,7 +218,11 @@ export const Cap = ({ title, note }) => (
 
 ## Usage
 
-`Parallax` tilts its content in 3D toward the pointer, like an Apple TV card. Wrap any element and give the card a width with `w` (and a height with `h`, if it needs one): these two size the untilted wrapper that receives the pointer, so the card and its hover area stay the same. Other size props, such as `maw`, apply to the tilting card only; for a card that shrinks on small screens, give `w` a responsive value:
+`Parallax` tilts its content in 3D toward the pointer, like an Apple TV card.
+
+<Demo data={demos.hero} />
+
+Wrap any element and give the card a width with `w` (and a height with `h`, if it needs one): these two size the untilted wrapper that receives the pointer, so the card and its hover area stay the same. Other size props, such as `maw`, apply to the tilting card only; for a card that shrinks on small screens, give `w` a responsive value:
 
 <Demo data={demos.usage} />
 
