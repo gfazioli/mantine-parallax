@@ -1,33 +1,29 @@
 import { Parallax, ParallaxProps } from '@gfazioli/mantine-parallax';
-import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
+import { Card, Center, Text, Title } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 
 function Demo(props: ParallaxProps) {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {...props} w={400} radius="md">
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord landscapes with tours and
-            activities on and around the fjords of Norway
+    <Center w="100%" h={420}>
+      <Parallax
+        {...props}
+        w={{ base: '100%', xs: 320 }}
+        radius="lg"
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
+        <Card radius="lg" padding="lg" withBorder>
+          <Card.Section
+            h={140}
+            bg="linear-gradient(135deg, var(--mantine-color-teal-5), var(--mantine-color-blue-7))"
+          />
+          <Title order={3} mt="md">
+            Spring physics
+          </Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Sweep the pointer across the card, then leave it: it settles with a little overshoot.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
         </Card>
       </Parallax>
     </Center>
@@ -36,34 +32,31 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Card, Center, Text, Title } from '@mantine/core';
 
 function Demo() {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {{props}} w={400} radius="md">
-        <Card shadow="sm" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
-              height={160}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Norway Fjord Adventures</Text>
-            <Badge color="pink">On Sale</Badge>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            With Fjord Tours you can explore more of the magical fjord
-            landscapes with tours and activities on and around the fjords of
-            Norway
+    <Center w="100%" h={420}>
+      <Parallax
+        {{props}}
+        w={{ base: '100%', xs: 320 }}
+        radius="lg"
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
+        <Card radius="lg" padding="lg" withBorder>
+          <Card.Section
+            h={140}
+            bg="linear-gradient(135deg, var(--mantine-color-teal-5), var(--mantine-color-blue-7))"
+          />
+          <Title order={3} mt="md">
+            Spring physics
+          </Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Sweep the pointer across the card, then leave it: it settles with
+            a little overshoot.
           </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md">
-            Book classic tour now
-          </Button>
         </Card>
       </Parallax>
     </Center>
@@ -85,7 +78,7 @@ export const spring: MantineDemo = {
     {
       prop: 'springStiffness',
       type: 'number',
-      initialValue: 360,
+      initialValue: 170,
       libraryValue: 150,
       min: 10,
       max: 500,
@@ -94,7 +87,7 @@ export const spring: MantineDemo = {
     {
       prop: 'springDamping',
       type: 'number',
-      initialValue: 3,
+      initialValue: 14,
       libraryValue: 12,
       min: 1,
       max: 40,
@@ -107,16 +100,10 @@ export const spring: MantineDemo = {
       libraryValue: 40,
       min: 2,
       max: 100,
-      step: 0.1,
+      step: 1,
     },
     {
       prop: 'lightEffect',
-      type: 'boolean',
-      initialValue: true,
-      libraryValue: false,
-    },
-    {
-      prop: 'lightOverlay',
       type: 'boolean',
       initialValue: true,
       libraryValue: false,

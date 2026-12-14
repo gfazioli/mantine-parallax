@@ -1,0 +1,9 @@
+/* The wrapper takes the focus and never tilts: hide its ring and draw one on the card */
+.wrapper:focus-visible {
+  outline: none;
+}
+
+.wrapper:focus-visible > .root {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: calc(0.125rem * var(--mantine-scale));
+}

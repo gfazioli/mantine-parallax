@@ -1,0 +1,13 @@
+/* The spot glare is the ::before of the glare selector: keep [data-type='spot'] to match the default rule */
+.glare[data-type='spot']::before {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 244 214 / 0.7), rgb(255 244 214 / 0) 18%),
+    conic-gradient(
+      from 0deg at 50% 50%,
+      rgb(255 92 168 / 0.22),
+      rgb(92 200 255 / 0.22),
+      rgb(140 255 160 / 0.22),
+      rgb(255 224 102 / 0.22),
+      rgb(255 92 168 / 0.22)
+    );
+}

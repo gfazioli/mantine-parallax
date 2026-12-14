@@ -4,20 +4,22 @@ import { MantineDemo } from '@mantinex/demo';
 
 function Demo(props: ParallaxProps) {
   return (
-    <Center w="100%" h={300} bg="dark.7">
+    <Center w="100%" h={300}>
       <Parallax
         {...props}
-        w={400}
+        w={{ base: '100%', xs: 400 }}
         h={200}
-        p={16}
+        p="md"
         radius={16}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bd="1px solid var(--mantine-color-default-border)"
         backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
-        style={{
-          border: '1px solid #666',
-        }}
       >
-        <Title c="gray.2">Parallax</Title>
-        <Text c="gray.2" fw="bold">
+        <Title order={3} c="white">
+          Parallax
+        </Title>
+        <Text c="white" fw="bold" mt="sm">
           Amazing parallax effect component. Hover to see the effect.
         </Text>
       </Parallax>
@@ -27,23 +29,26 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Text, Title } from '@mantine/core';
 
 function Demo() {
   return (
-    <Center w="100%" h={300} bg="dark.7">
+    <Center w="100%" h={300}>
       <Parallax
         {{props}}
-        w={400}
+        w={{ base: '100%', xs: 400 }}
         h={200}
-        p={16}
+        p="md"
         radius={16}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bd="1px solid var(--mantine-color-default-border)"
         backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
-        style={{
-          border: "1px solid #666",
-        }}
       >
-        <Title c="gray.2">Parallax</Title>
-        <Text c="gray.2" fw="bold">
+        <Title order={3} c="white">
+          Parallax
+        </Title>
+        <Text c="white" fw="bold" mt="sm">
           Amazing parallax effect component. Hover to see the effect.
         </Text>
       </Parallax>
@@ -62,8 +67,8 @@ export const full: MantineDemo = {
       type: 'number',
       initialValue: 1000,
       libraryValue: 1000,
-      step: 1,
-      min: 1,
+      step: 50,
+      min: 100,
       max: 10000,
     },
     {
@@ -73,15 +78,15 @@ export const full: MantineDemo = {
       libraryValue: 40,
       min: 2,
       max: 100,
-      step: 0.1,
+      step: 1,
     },
     {
       prop: 'hoverScale',
       type: 'number',
       initialValue: 1,
       libraryValue: 1,
-      min: 0.5,
-      max: 1.5,
+      min: 0.8,
+      max: 1.2,
       step: 0.01,
     },
     {
@@ -175,15 +180,14 @@ export const full: MantineDemo = {
       initialValue: true,
       libraryValue: false,
     },
-
     {
       prop: 'contentParallaxDistance',
       type: 'number',
-      initialValue: 1,
+      initialValue: 0.3,
       libraryValue: 0,
       min: 0,
-      max: 10,
-      step: 0.01,
+      max: 2,
+      step: 0.05,
     },
   ],
 };

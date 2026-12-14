@@ -4,8 +4,13 @@ import { MantineDemo } from '@mantinex/demo';
 
 function Demo(props: ParallaxProps) {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {...props} w={400}>
+    <Center w="100%" h={500} style={{ overflowX: 'clip' }}>
+      <Parallax
+        {...props}
+        w={{ base: '100%', xs: 400 }}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
         <Card shadow="sm" padding="lg" radius="md" withBorder>
           <Card.Section>
             <Image
@@ -36,11 +41,17 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
 
 function Demo() {
   return (
-    <Center w="100%" h={500}>
-      <Parallax {{props}} w={400}>
+    <Center w="100%" h={500} style={{ overflowX: 'clip' }}>
+      <Parallax
+        {{props}}
+        w={{ base: '100%', xs: 400 }}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
         <Card shadow="sm" padding="lg" radius="md" withBorder>
           <Card.Section>
             <Image

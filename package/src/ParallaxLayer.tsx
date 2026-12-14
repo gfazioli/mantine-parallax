@@ -30,8 +30,9 @@ export interface ParallaxLayerProps
 
   /**
    * Lifts the layer out of the card's plane by this many px (`translateZ`), so it floats in front
-   * of the card as it tilts. Such a layer cannot be clipped by the card: `overflow`, `opacity`,
-   * `filter` or `mask` on an element between them flattens it.
+   * of the card as it tilts. Perspective alone already moves it toward the pointer: pair it with
+   * `depth={0}` unless it should travel further. Such a layer cannot be clipped by the card:
+   * `overflow`, `opacity`, `filter` or `mask` on an element between them flattens it.
    * @default 0
    */
   z?: number;

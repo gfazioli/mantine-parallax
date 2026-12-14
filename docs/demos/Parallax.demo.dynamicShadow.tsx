@@ -1,34 +1,17 @@
 import { Parallax, ParallaxProps } from '@gfazioli/mantine-parallax';
-import { Card, Center, Group, Image, Text, Title } from '@mantine/core';
+import { Center, Paper, Text, Title } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 
 function Demo(props: ParallaxProps) {
   return (
-    <Center w="100%" h={400}>
-      <Parallax
-        {...props}
-        w={340}
-        lightEffect
-        lightOverlay
-        lightIntensity={0.05}
-        lightSize={60}
-        radius="md"
-      >
-        <Card shadow="none" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-2.png"
-              height={160}
-              alt="Card image"
-            />
-          </Card.Section>
-          <Group justify="space-between" mt="md" mb="xs">
-            <Title order={4}>Dynamic Shadow</Title>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Enable shadowEffect and tilt the card to see the shadow follow the rotation.
+    <Center w="100%" h={380}>
+      <Parallax {...props} w={{ base: '100%', xs: 320 }} radius="lg" threshold={24}>
+        <Paper radius="lg" p="xl">
+          <Title order={3}>Elevation</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            The shadow sits below the card, follows the tilt and deepens while you hover.
           </Text>
-        </Card>
+        </Paper>
       </Parallax>
     </Center>
   );
@@ -36,35 +19,19 @@ function Demo(props: ParallaxProps) {
 
 const code = `
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
 
 function Demo() {
   return (
-    <Center w="100%" h={400}>
-      <Parallax
-        {{props}}
-        w={340}
-        lightEffect
-        lightOverlay
-        lightIntensity={0.05}
-        lightSize={60}
-        radius="md"
-      >
-        <Card shadow="none" padding="lg" radius="md" withBorder>
-          <Card.Section>
-            <Image
-              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-2.png"
-              height={160}
-              alt="Card image"
-            />
-          </Card.Section>
-          <Group justify="space-between" mt="md" mb="xs">
-            <Title order={4}>Dynamic Shadow</Title>
-          </Group>
-          <Text size="sm" c="dimmed">
-            Enable shadowEffect and tilt the card to see the shadow
-            follow the rotation.
+    <Center w="100%" h={380}>
+      <Parallax{{props}} w={{ base: '100%', xs: 320 }} radius="lg" threshold={24}>
+        <Paper radius="lg" p="xl">
+          <Title order={3}>Elevation</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            The shadow sits below the card, follows the tilt and deepens
+            while you hover.
           </Text>
-        </Card>
+        </Paper>
       </Parallax>
     </Center>
   );
@@ -83,10 +50,13 @@ export const dynamicShadow: MantineDemo = {
       libraryValue: false,
     },
     {
-      type: 'color',
-      prop: 'shadowColor',
-      initialValue: 'rgba(0, 0, 0, 0.4)',
-      libraryValue: 'rgba(0, 0, 0, 0.4)',
+      prop: 'shadowElevation',
+      type: 'number',
+      initialValue: 14,
+      libraryValue: 0,
+      min: 0,
+      max: 40,
+      step: 1,
     },
     {
       prop: 'shadowBlur',
@@ -103,7 +73,7 @@ export const dynamicShadow: MantineDemo = {
       initialValue: 0.8,
       libraryValue: 0.8,
       min: 0,
-      max: 5,
+      max: 3,
       step: 0.1,
     },
   ],

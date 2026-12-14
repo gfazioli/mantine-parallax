@@ -46,14 +46,26 @@ function Demo() {
   };
 
   return (
-    <Stack w="100%" h={500} align="center">
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 160 }}>
+    <Stack w="100%" h={500} align="center" style={{ overflowX: 'clip' }}>
+      <Parallax
+        w={{ base: '100%', xs: 400 }}
+        {...presentationProps}
+        style={{ position: 'absolute', top: 160 }}
+      >
         <PresentationCard imgIndex={1} />
       </Parallax>
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 80 }}>
+      <Parallax
+        w={{ base: '100%', xs: 400 }}
+        {...presentationProps}
+        style={{ position: 'absolute', top: 80 }}
+      >
         <PresentationCard imgIndex={2} />
       </Parallax>
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 0 }}>
+      <Parallax
+        w={{ base: '100%', xs: 400 }}
+        {...presentationProps}
+        style={{ position: 'absolute', top: 0 }}
+      >
         <PresentationCard imgIndex={3} />
       </Parallax>
     </Stack>
@@ -61,8 +73,8 @@ function Demo() {
 }
 
 const code = `
-import { Stack } from '@mantine/core';
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Stack } from '@mantine/core';
 import { PresentationCard } from './PresentationCard';
 
 function Demo() {
@@ -75,14 +87,14 @@ function Demo() {
   };
 
   return (
-    <Stack w="100%" h={500} align="center">
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 160 }}>
+    <Stack w="100%" h={500} align="center" style={{ overflowX: 'clip' }}>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 160 }}>
         <PresentationCard imgIndex={1} />
       </Parallax>
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 80 }}>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 80 }}>
         <PresentationCard imgIndex={2} />
       </Parallax>
-      <Parallax w={400} {...presentationProps} style={{ position: 'absolute', top: 0 }}>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 0 }}>
         <PresentationCard imgIndex={3} />
       </Parallax>
     </Stack>
@@ -91,10 +103,10 @@ function Demo() {
 `;
 
 const cardCode = `
+import { Badge, Button, Card, Group, Image, Text } from '@mantine/core';
+
 export function PresentationCard({ imgIndex = 1 }: { imgIndex?: number }) {
-
   const img = \`https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-\${imgIndex}.png\`;
-
 
   return (
     <Card

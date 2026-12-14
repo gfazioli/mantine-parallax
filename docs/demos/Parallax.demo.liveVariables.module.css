@@ -1,0 +1,29 @@
+.eye {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  background: var(--mantine-color-white);
+}
+
+/* The card writes --parallax-ratio-x and -y, from -1 to 1, pointing toward the pointer */
+.pupil {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mantine-color-dark-9);
+  transform: translate(
+    calc(var(--parallax-ratio-x, 0) * 16px),
+    calc(var(--parallax-ratio-y, 0) * 16px)
+  );
+  transition:
+    transform 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+/* data-active is on the card while it is active */
+.card[data-active] .pupil {
+  background: var(--mantine-primary-color-filled);
+}
