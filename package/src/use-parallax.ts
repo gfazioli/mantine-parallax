@@ -548,8 +548,8 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         return;
       }
       driveTo(newX, newY);
-      // Light and glare follow the keys, as they follow the gyroscope
-      updatePointer(pointerFromRotation(newX, newY));
+      // Light and glare follow the keys, where the pointer would be for this pose
+      updatePointer(pointerFromRotation(sign * newX, sign * newY));
     },
     [
       keyboardEnabled,
@@ -560,8 +560,12 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       clampRotation,
       activate,
       driveTo,
+      updatePointer,
     ]
   );
+
+  // Window tracking: a passive listener on window feeds the same frame path
+  const tracking = trackWindow !== false && !isDisabled && !still;
 
   // Latest handlers, read by the native listeners bound once per element
   const handlersRef = useRef({
@@ -572,27 +576,27 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     touchmove: (_e: TouchEvent) => {},
     touchend: (_e: TouchEvent) => {},
     keydown: (_e: KeyboardEvent) => {},
-    focus: (_e: FocusEvent) => {},
-    blur: (_e: FocusEvent) => {},
+    focusin: (_e: FocusEvent) => {},
+    focusout: (_e: FocusEvent) => {},
     click: (_e: MouseEvent) => {},
   });
 
   handlersRef.current = {
     mouseenter: () => {
       setIsPointerOver(true);
-      if (!trackWindow) {
+      if (!tracking) {
         activate('pointer');
       }
     },
     mouseleave: () => {
       setIsPointerOver(false);
-      if (!trackWindow) {
+      if (!tracking) {
         deactivate();
       }
     },
     mousemove: (e) => {
       // While tracking the window, its listener drives the card: one frame per move
-      if (trackWindow || !isActiveRef.current || !node) {
+      if (tracking || !isActiveRef.current || !node) {
         return;
       }
       markSource('pointer');
@@ -618,12 +622,12 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       }
     },
     keydown: handleKeyDown,
-    focus: () => {
+    focusin: () => {
       if (keyboardEnabled) {
         activate('keyboard');
       }
     },
-    blur: () => {
+    focusout: () => {
       if (keyboardEnabled) {
         deactivate();
       }
@@ -647,17 +651,30 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       ['touchmove', (e) => handlersRef.current.touchmove(e), { passive: true }],
       ['touchend', (e) => handlersRef.current.touchend(e)],
       ['touchcancel', (e) => handlersRef.current.touchend(e)],
-      ['keydown', (e) => handlersRef.current.keydown(e)],
-      ['focus', (e) => handlersRef.current.focus(e)],
-      ['blur', (e) => handlersRef.current.blur(e)],
+      // focusin and focusout bubble from focusable children, as React's onFocus and onBlur do
+      ['focusin', (e) => handlersRef.current.focusin(e)],
+      ['focusout', (e) => handlersRef.current.focusout(e)],
       ['click', (e) => handlersRef.current.click(e)],
     ];
     listeners.forEach(([type, fn, opts]) => node.addEventListener(type, fn, opts));
     return () => listeners.forEach(([type, fn]) => node.removeEventListener(type, fn));
   }, [node]);
 
-  // Window tracking: a passive listener on window feeds the same frame path
-  const tracking = trackWindow !== false && !isDisabled && !still;
+  // Keys are read on the document, after React has dispatched the event: a child that stops a
+  // key's propagation (an input inside the card) keeps it, as with an onKeyDown prop
+  useEffect(() => {
+    if (!node || !keyboardEnabled) {
+      return;
+    }
+    const doc = node.ownerDocument;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.composedPath().includes(node)) {
+        handlersRef.current.keydown(e);
+      }
+    };
+    doc.addEventListener('keydown', onKeyDown);
+    return () => doc.removeEventListener('keydown', onKeyDown);
+  }, [node, keyboardEnabled]);
   useEffect(() => {
     if (!tracking || !node) {
       return;

@@ -700,13 +700,14 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   const wrapperRef = useMergedRef(parallax.ref, attributeRef('wrapper'));
   const rootRef = useMergedRef(ref, attributeRef('root'));
 
-  // getStyles is a new function on every render: Parallax.Layer reads it through a stable
-  // wrapper, so the context changes only when a value the layers use changes
+  // getStyles is a new function on every render: Parallax.Layer reads it through a wrapper that
+  // changes only with the styling inputs, so the context holds between frames and the layers
+  // still restyle when classNames, styles, attributes, unstyled, vars or the theme change
   const getStylesRef = useRef(getStyles);
   getStylesRef.current = getStyles;
   const getLayerStyles = useCallback<typeof getStyles>(
     (selector, options) => getStylesRef.current(selector, options),
-    []
+    [classNames, styles, attributes, unstyled, vars, theme]
   );
 
   // The first move after activation can use its own, longer duration
@@ -812,8 +813,8 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     // angle (-1 to 1, x follows rotateY and y follows -rotateX, so both point toward the pointer)
     '--parallax-pointer-x': String(round(parallax.pointerX)),
     '--parallax-pointer-y': String(round(parallax.pointerY)),
-    '--parallax-ratio-x': String(round(clamp(rotation.y / edgeAngle, -1, 1))),
-    '--parallax-ratio-y': String(round(clamp(-rotation.x / edgeAngle, -1, 1))),
+    '--parallax-ratio-x': String(round(clamp(rotation.y / (edgeAngle || 1), -1, 1))),
+    '--parallax-ratio-y': String(round(clamp(-rotation.x / (edgeAngle || 1), -1, 1))),
     '--parallax-move-duration': `${moveDuration}ms`,
   };
 

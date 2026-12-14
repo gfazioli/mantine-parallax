@@ -151,7 +151,7 @@ Use `onHoverChange` to know when the card is active. It is called from the until
 
 <Demo data={demos.liveVariables} />
 
-The card writes its live state as CSS variables, so your CSS can follow the tilt with no callback: `--parallax-pointer-x` and `--parallax-pointer-y`, the pointer over the card from 0 to 100, and `--parallax-ratio-x` and `--parallax-ratio-y`, the rotation over the edge angle from −1 to 1, pointing toward the pointer. `data-active` is set on the card while it is active. The pupils above read the two ratios and change color with `data-active`.
+The card writes its live state as CSS variables, so your CSS can follow the tilt with no callback: `--parallax-pointer-x` and `--parallax-pointer-y`, the pointer over the card from 0 to 100, and `--parallax-ratio-x` and `--parallax-ratio-y`, the rotation over the edge angle from −1 to 1, pointing toward the pointer (away from it with `invertRotation`). `data-active` is set on the card while it is active. The pupils above read the two ratios and change color with `data-active`.
 
 ## Headless hook
 
