@@ -1,5 +1,125 @@
 .root {
+  --parallax-shadow-color: light-dark(rgba(15, 18, 40, 0.3), rgba(0, 0, 0, 0.62));
+  --parallax-shadow-ambient: light-dark(rgba(15, 18, 40, 0.12), rgba(0, 0, 0, 0.45));
+
   display: flex;
   width: 100%;
   border-radius: var(--parallax-radius);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The light: hidden at rest with --parallax-light-rest-opacity: 0, full while active */
+.light {
+  opacity: var(--parallax-light-rest-opacity, 1);
+
+  .root[data-active] > & {
+    opacity: 1;
+  }
+
+  /* lightMotion="transform": the gradient is drawn once on a layer twice the card's size and moved */
+  &[data-motion='transform'] {
+    overflow: hidden;
+    transition: opacity var(--parallax-transition-duration, 300ms)
+      var(--parallax-transition-easing, ease-out);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+      background: var(--parallax-light-gradient);
+      transform: translate(
+        calc((var(--parallax-pointer-x, 50) - 50) * 0.5%),
+        calc((var(--parallax-pointer-y, 50) - 50) * 0.5%)
+      );
+
+      /* On leave it glides back; with a rest opacity below 1 it waits for the fade, so it fades in place */
+      transition: transform var(--parallax-transition-duration, 300ms)
+        var(--parallax-transition-easing, ease-out)
+        calc(
+          (1 - var(--parallax-light-rest-opacity, 1)) * var(--parallax-transition-duration, 300ms)
+        );
+    }
+
+    &[data-type='linear']::before {
+      transform: translate(
+        calc((var(--parallax-pointer-x, 50) - 50) * var(--parallax-light-dir-x, 0) * 0.5%),
+        calc((var(--parallax-pointer-x, 50) - 50) * var(--parallax-light-dir-y, -1) * 0.5%)
+      );
+    }
+
+    .root[data-active] > &::before {
+      transition: transform var(--parallax-move-duration, 100ms)
+        var(--parallax-transition-easing, ease-out);
+    }
+  }
+}
+
+/* glareType="spot" and "sheen": drawn once, moved on the compositor, faded with opacity */
+.glare {
+  &[data-type='spot'],
+  &[data-type='sheen'] {
+    overflow: hidden;
+    opacity: 0;
+    mix-blend-mode: var(--parallax-glare-blend-mode, normal);
+    transition: opacity var(--parallax-transition-duration, 300ms)
+      var(--parallax-transition-easing, ease-out);
+
+    .root[data-active] > & {
+      opacity: var(--parallax-glare-opacity, 0.4);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+
+      /* On leave it fades out where it was, then recentres */
+      transition: transform var(--parallax-transition-duration, 300ms)
+        var(--parallax-transition-easing, ease-out) var(--parallax-transition-duration, 300ms);
+    }
+
+    .root[data-active] > &::before {
+      transition: transform var(--parallax-move-duration, 100ms)
+        var(--parallax-transition-easing, ease-out);
+    }
+  }
+
+  &[data-type='spot']::before {
+    background: radial-gradient(
+      circle at 50% 50%,
+      var(--parallax-glare-color, rgba(255, 255, 255, 0.4)),
+      rgba(255, 255, 255, 0) calc(var(--parallax-glare-size, 30%) * 0.5)
+    );
+    transform: translate(
+      calc((var(--parallax-pointer-x, 50) - 50) * 0.5%),
+      calc((var(--parallax-pointer-y, 50) - 50) * 0.5%)
+    );
+  }
+
+  &[data-type='sheen']::before {
+    background: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0) calc(50% - var(--parallax-glare-size, 30%) * 0.25),
+      var(--parallax-glare-color, rgba(255, 255, 255, 0.4)) 50%,
+      rgba(255, 255, 255, 0) calc(50% + var(--parallax-glare-size, 30%) * 0.25)
+    );
+    transform: translate(
+      calc(var(--parallax-ratio-x, 0) * 20%),
+      calc(var(--parallax-ratio-y, 0) * 20%)
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light::before,
+  .glare::before {
+    transition: none;
+  }
 }

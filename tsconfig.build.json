@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "include": ["package/src", "@types"],
-  "exclude": ["**/*.test.tsx", "**/*.test.ts", "**/*.story.tsx", "**/*.story.ts", "package/dist"],
+  "exclude": ["**/*.test.tsx", "**/*.test.ts", "**/test-utils.ts", "**/*.story.tsx", "**/*.story.ts", "package/dist"],
   "compilerOptions": {
     "emitDeclarationOnly": true,
     "rootDir": "package/src"

@@ -1,0 +1,1019 @@
+import { render } from '@mantine-tests/core';
+import { fireEvent } from '@testing-library/react';
+import React, { act, createRef } from 'react';
+import { Parallax } from './Parallax';
+import {
+  getBoxes,
+  installDeviceOrientation,
+  installFrameQueue,
+  mockReducedMotion,
+  renderStable,
+  stubRect,
+  type FrameQueue,
+} from './test-utils';
+
+// fireEvent comes from @testing-library/react: it fires mouseenter and mouseover, focus and
+// focusin, which the native listeners and React both see.
+
+let frames: FrameQueue;
+
+beforeEach(() => {
+  frames = installFrameQueue();
+});
+
+afterEach(() => {
+  frames.restore();
+});
+
+/** Hover the wrapper and move to (x, y) inside a 200 × 100 rect at the origin. */
+function hoverAt(outerBox: HTMLElement, x: number, y: number) {
+  stubRect(outerBox);
+  act(() => {
+    fireEvent.mouseEnter(outerBox);
+  });
+  act(() => {
+    fireEvent.mouseMove(outerBox, { clientX: x, clientY: y });
+  });
+  frames.flush();
+}
+
+describe('#77 consumer styles reach the card', () => {
+  const keys = {
+    boxShadow: '1px 2px 3px red',
+    backgroundImage: 'url(https://example.com/a.png)',
+    backgroundPosition: '10% 20%',
+  };
+
+  it('from style', () => {
+    const { container } = render(<Parallax style={keys}>x</Parallax>);
+    const { root } = getBoxes(container);
+    expect(root.style.boxShadow).toBe('1px 2px 3px red');
+    expect(root.style.backgroundImage).toBe('url(https://example.com/a.png)');
+    expect(root.style.backgroundPosition).toBe('10% 20%');
+  });
+
+  it('from styles.root', () => {
+    const { container } = render(<Parallax styles={{ root: keys }}>x</Parallax>);
+    const { root } = getBoxes(container);
+    expect(root.style.boxShadow).toBe('1px 2px 3px red');
+    expect(root.style.backgroundImage).toBe('url(https://example.com/a.png)');
+    expect(root.style.backgroundPosition).toBe('10% 20%');
+  });
+
+  it('from theme styles', () => {
+    const { container } = render(<Parallax>x</Parallax>, {
+      components: { Parallax: { styles: { root: keys } } },
+    });
+    const { root } = getBoxes(container);
+    expect(root.style.boxShadow).toBe('1px 2px 3px red');
+    expect(root.style.backgroundImage).toBe('url(https://example.com/a.png)');
+  });
+
+  it('the effects still win when they are on', () => {
+    const { container } = render(
+      <Parallax
+        style={keys}
+        shadowEffect
+        shadowBlur={20}
+        backgroundImage="https://example.com/b.png"
+      >
+        x
+      </Parallax>
+    );
+    const { root } = getBoxes(container);
+    expect(root.style.boxShadow).toContain('20px');
+    expect(root.style.boxShadow).not.toContain('red');
+    expect(root.style.backgroundImage).toBe('url(https://example.com/b.png)');
+    expect(root.style.backgroundPosition).toBe('center center');
+  });
+
+  it('writes no backgroundPosition without backgroundImage, so bg keeps working', () => {
+    const { container } = render(<Parallax bg="red">x</Parallax>);
+    const { root } = getBoxes(container);
+    expect(root.style.backgroundPosition).toBe('');
+  });
+});
+
+describe('#78 gyroscope ignores empty readings', () => {
+  let device: ReturnType<typeof installDeviceOrientation>;
+  beforeEach(() => {
+    device = installDeviceOrientation();
+  });
+  afterEach(() => device.restore());
+
+  it('a null reading leaves the card at rest and touch still tilts it', () => {
+    const { container } = render(
+      <Parallax gyroscopeEnabled hoverScale={1.1} glareEffect>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    device.dispatch(null, null);
+    expect(root.style.transform).not.toContain('scale');
+    expect(root).not.toHaveAttribute('data-active');
+
+    act(() => {
+      fireEvent.touchStart(outerBox);
+    });
+    expect(root).toHaveAttribute('data-active');
+  });
+
+  it('positive control: a real reading activates the card', () => {
+    const { container } = render(
+      <Parallax gyroscopeEnabled hoverScale={1.1}>
+        x
+      </Parallax>
+    );
+    const { root } = getBoxes(container);
+    device.dispatch(20, 20);
+    expect(root).toHaveAttribute('data-active');
+    expect(root.style.transform).toContain('scale(1.1)');
+  });
+
+  it('the first real reading after a null one is the baseline', () => {
+    const { container } = render(<Parallax gyroscopeEnabled>x</Parallax>);
+    const { root } = getBoxes(container);
+    device.dispatch(null, null);
+    device.dispatch(10, 10);
+    device.dispatch(15, 15);
+    expect(root.style.transform).toContain('rotateX(5deg)');
+    expect(root.style.transform).toContain('rotateY(5deg)');
+  });
+
+  it('ignores 0/0 before the first real reading', () => {
+    const { container } = render(<Parallax gyroscopeEnabled>x</Parallax>);
+    const { root } = getBoxes(container);
+    device.dispatch(0, 0);
+    expect(root).not.toHaveAttribute('data-active');
+    device.dispatch(30, 10);
+    device.dispatch(34, 13);
+    expect(root.style.transform).toContain('rotateX(4deg)');
+    expect(root.style.transform).toContain('rotateY(3deg)');
+  });
+
+  it('after the baseline a missing angle keeps its last value', () => {
+    const { container } = render(<Parallax gyroscopeEnabled>x</Parallax>);
+    const { root } = getBoxes(container);
+    device.dispatch(10, 10);
+    device.dispatch(16, 12);
+    device.dispatch(null, 14);
+    expect(root.style.transform).toContain('rotateX(6deg)');
+    expect(root.style.transform).toContain('rotateY(4deg)');
+  });
+});
+
+describe('#79 keyboard strings', () => {
+  it('defaults render as before', () => {
+    const { container } = render(<Parallax keyboardEnabled>x</Parallax>);
+    const { outerBox } = getBoxes(container);
+    expect(outerBox).toHaveAttribute('aria-roledescription', 'parallax card');
+    expect(outerBox).toHaveAttribute(
+      'aria-label',
+      'Interactive parallax card. Use arrow keys to tilt, Escape to reset.'
+    );
+  });
+
+  it('custom strings land on the focusable wrapper', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled keyboardLabel="Carta inclinabile" keyboardRoleDescription="carta">
+        x
+      </Parallax>
+    );
+    const { outerBox, root } = getBoxes(container);
+    expect(outerBox).toHaveAttribute('tabindex', '0');
+    expect(outerBox).toHaveAttribute('aria-label', 'Carta inclinabile');
+    expect(outerBox).toHaveAttribute('aria-roledescription', 'carta');
+    expect(root).not.toHaveAttribute('aria-label');
+  });
+
+  it('nothing lands without keyboardEnabled', () => {
+    const { container } = render(<Parallax keyboardLabel="Carta">x</Parallax>);
+    const { outerBox } = getBoxes(container);
+    expect(outerBox).not.toHaveAttribute('aria-label');
+  });
+});
+
+describe('#74 attributes', () => {
+  it('reach every element and never the DOM as an attribute', () => {
+    const { container } = render(
+      <Parallax
+        lightEffect
+        glareEffect
+        attributes={{
+          wrapper: { 'data-w': '1' },
+          root: { 'data-a': '1' },
+          content: { 'data-b': '2' },
+          light: { 'data-c': '3' },
+          glare: { 'data-d': '4' },
+        }}
+      >
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    expect(outerBox).toHaveAttribute('data-w', '1');
+    expect(root).toHaveAttribute('data-a', '1');
+    expect(container.querySelector('.mantine-Parallax-content')).toHaveAttribute('data-b', '2');
+    expect(container.querySelector('.mantine-Parallax-light')).toHaveAttribute('data-c', '3');
+    expect(container.querySelector('.mantine-Parallax-glare')).toHaveAttribute('data-d', '4');
+    expect(container.querySelector('[attributes]')).toBeNull();
+  });
+
+  it('a ref through attributes does not replace the refs Parallax relies on', () => {
+    const wrapperRef = createRef<HTMLDivElement>();
+    const rootRef = createRef<HTMLDivElement>();
+    const ref = createRef<HTMLDivElement>();
+    const { container } = render(
+      <Parallax ref={ref} attributes={{ wrapper: { ref: wrapperRef }, root: { ref: rootRef } }}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    expect(wrapperRef.current).toBe(outerBox);
+    expect(rootRef.current).toBe(root);
+    expect(ref.current).toBe(root);
+
+    // Pointer input still reaches the wrapper's listeners
+    hoverAt(outerBox, 200, 50);
+    expect(root.style.transform).toContain('rotateY(20deg)');
+  });
+});
+
+describe('#75 Parallax.Layer in the Styles API', () => {
+  it('classNames and styles from the parent and from the layer, and a static class', () => {
+    const { container } = render(
+      <Parallax classNames={{ layer: 'from-parent' }} styles={{ layer: { color: 'red' } }}>
+        <Parallax.Layer classNames={{ layer: 'from-layer' }} styles={{ layer: { fontSize: 12 } }}>
+          a
+        </Parallax.Layer>
+      </Parallax>
+    );
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer).toBeInTheDocument();
+    expect(layer).toHaveClass('from-parent');
+    expect(layer).toHaveClass('from-layer');
+    expect(layer.style.color).toBe('red');
+    expect(layer.style.fontSize).toBe('12px');
+  });
+
+  it('attributes and className reach the layer', () => {
+    const { container } = render(
+      <Parallax attributes={{ layer: { 'data-l': '1' } }}>
+        <Parallax.Layer className="mine">a</Parallax.Layer>
+      </Parallax>
+    );
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer).toHaveAttribute('data-l', '1');
+    expect(layer).toHaveClass('mine');
+  });
+
+  it('ref is typed as HTMLDivElement and attached', () => {
+    const ref = createRef<HTMLDivElement>();
+    const { container } = render(
+      <Parallax>
+        <Parallax.Layer ref={ref}>a</Parallax.Layer>
+      </Parallax>
+    );
+    expect(ref.current).toBe(container.querySelector('.mantine-Parallax-layer'));
+    expect(ref.current).toBeInstanceOf(HTMLDivElement);
+  });
+
+  it('keeps today’s transform at rest', () => {
+    const { container } = render(
+      <Parallax>
+        <Parallax.Layer depth={2}>a</Parallax.Layer>
+      </Parallax>
+    );
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer.style.transform).toBe('translateX(0px) translateY(0px)');
+    expect(layer.style.transition).toBe('transform 300ms ease-out');
+  });
+});
+
+describe('#90 implementation details from Tilt', () => {
+  it('assigns varsResolver', () => {
+    expect(typeof Parallax.varsResolver).toBe('function');
+    const vars = (Parallax.varsResolver as any)(
+      {} as any,
+      {
+        radius: 'md',
+        transitionDuration: 300,
+        glareMaxOpacity: 0.4,
+      } as any
+    );
+    expect(vars.root['--parallax-transition-duration']).toBe('300ms');
+    expect(vars.root['--parallax-glare-opacity']).toBe('0.4');
+  });
+
+  it('namespace types', () => {
+    const props: Parallax.Props = { threshold: 10 };
+    const layerProps: Parallax.Layer.Props = { depth: 2, shift: 10 };
+    const selector: Parallax.StylesNames = 'wrapper';
+    const layerSelector: Parallax.Layer.StylesNames = 'layer';
+    const variable: keyof Parallax.CssVariables = 'root';
+    expect([props.threshold, layerProps.depth, selector, layerSelector, variable]).toEqual([
+      10,
+      2,
+      'wrapper',
+      'layer',
+      'root',
+    ]);
+  });
+
+  it('state data attributes on the card', () => {
+    const { container, rerender } = renderStable(<Parallax>x</Parallax>);
+    const { root } = getBoxes(container);
+    expect(root).not.toHaveAttribute('data-light');
+    expect(root).not.toHaveAttribute('data-glare');
+    expect(root).not.toHaveAttribute('data-shadow');
+    expect(root).not.toHaveAttribute('data-disabled');
+    rerender(
+      <Parallax lightEffect glareEffect shadowEffect disabled trackWindow>
+        x
+      </Parallax>
+    );
+    const after = getBoxes(container).root;
+    expect(after).toHaveAttribute('data-light');
+    expect(after).toHaveAttribute('data-glare');
+    expect(after).toHaveAttribute('data-shadow');
+    expect(after).toHaveAttribute('data-disabled');
+    expect(after).toHaveAttribute('data-track-window');
+  });
+
+  it('merges a consumer mod', () => {
+    const { container } = render(<Parallax mod={{ mine: true }}>x</Parallax>);
+    expect(getBoxes(container).root).toHaveAttribute('data-mine');
+  });
+});
+
+describe('#72 perspective as any CSS value', () => {
+  it('a string perspective while hovered, a string initialPerspective at rest', () => {
+    const { container } = render(
+      <Parallax perspective="40rem" initialPerspective="var(--p)">
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    expect(root.style.transform).toContain('perspective(var(--p))');
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transform).toContain('perspective(40rem)');
+  });
+
+  it('numbers as before', () => {
+    const { container } = render(<Parallax perspective={800}>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transform).toContain('perspective(800px)');
+  });
+});
+
+describe('#71 hoverTransitionDuration', () => {
+  it('default: a third of transitionDuration while hovered', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transition).toBe('transform 100ms ease-out');
+  });
+
+  it('sets the moves of the card, layers, contentParallax children and glare, not the return', () => {
+    const { container } = render(
+      <Parallax hoverTransitionDuration={40} glareEffect contentParallax>
+        <span data-testid="child">a</span>
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transition).toBe('transform 40ms ease-out');
+    expect((container.querySelector('[data-testid="child"]') as HTMLElement).style.transition).toBe(
+      'transform 40ms ease-out'
+    );
+    expect(
+      (container.querySelector('.mantine-Parallax-glare') as HTMLElement).style.transition
+    ).toBe('opacity 300ms ease-out, background 40ms ease-out');
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(root.style.transition).toBe(
+      'transform 300ms ease-out, background-position 300ms ease-out'
+    );
+  });
+
+  it('reaches Parallax.Layer', () => {
+    const { container } = render(
+      <Parallax hoverTransitionDuration={0}>
+        <Parallax.Layer>a</Parallax.Layer>
+      </Parallax>
+    );
+    const { outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer.style.transition).toBe('transform 0ms ease-out');
+  });
+});
+
+describe('#73 onHoverChange', () => {
+  it('once per enter and once per leave of the wrapper, not on mount', () => {
+    const onHoverChange = jest.fn();
+    const { container } = render(<Parallax onHoverChange={onHoverChange}>x</Parallax>);
+    const { outerBox } = getBoxes(container);
+    expect(onHoverChange).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    act(() => {
+      fireEvent.mouseMove(outerBox, { clientX: 10, clientY: 10 });
+    });
+    expect(onHoverChange).toHaveBeenCalledTimes(1);
+    expect(onHoverChange).toHaveBeenLastCalledWith(true);
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(onHoverChange).toHaveBeenCalledTimes(2);
+    expect(onHoverChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('for touch, keyboard focus and blur', () => {
+    const onHoverChange = jest.fn();
+    const { container } = render(
+      <Parallax keyboardEnabled onHoverChange={onHoverChange}>
+        x
+      </Parallax>
+    );
+    const { outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.touchStart(outerBox);
+    });
+    act(() => {
+      fireEvent.touchEnd(outerBox);
+    });
+    act(() => {
+      fireEvent.focus(outerBox);
+    });
+    act(() => {
+      fireEvent.blur(outerBox);
+    });
+    expect(onHoverChange.mock.calls).toEqual([[true], [false], [true], [false]]);
+  });
+
+  it('for the gyroscope', () => {
+    const device = installDeviceOrientation();
+    const onHoverChange = jest.fn();
+    render(
+      <Parallax gyroscopeEnabled onHoverChange={onHoverChange}>
+        x
+      </Parallax>
+    );
+    device.dispatch(10, 10);
+    expect(onHoverChange).toHaveBeenCalledWith(true);
+    device.restore();
+  });
+
+  it('when disabled turns on mid-hover', () => {
+    const onHoverChange = jest.fn();
+    const { container, rerender } = renderStable(
+      <Parallax onHoverChange={onHoverChange}>x</Parallax>
+    );
+    act(() => {
+      fireEvent.mouseEnter(getBoxes(container).outerBox);
+    });
+    rerender(
+      <Parallax disabled onHoverChange={onHoverChange}>
+        x
+      </Parallax>
+    );
+    expect(onHoverChange.mock.calls).toEqual([[true], [false]]);
+  });
+});
+
+describe('#70 trackWindow', () => {
+  it('follows the pointer outside the card, clamped to the edge angle', () => {
+    const { container } = render(<Parallax trackWindow>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 1000, clientY: -500 });
+    });
+    frames.flush();
+    expect(root).toHaveAttribute('data-active');
+    expect(root.style.transform).toContain('rotateX(20deg)');
+    expect(root.style.transform).toContain('rotateY(20deg)');
+    expect(root).toHaveAttribute('data-track-window');
+  });
+
+  it('positive control: without it, a window move does nothing', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 1000, clientY: -500 });
+    });
+    frames.flush();
+    expect(root).not.toHaveAttribute('data-active');
+  });
+
+  it("'viewport' measures against half the viewport", () => {
+    const { container } = render(<Parallax trackWindow="viewport">x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    // jsdom's viewport is 1024 × 768; the card's centre is at (100, 50)
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 100 + 256, clientY: 50 });
+    });
+    frames.flush();
+    expect(root.style.transform).toContain('rotateY(10deg)');
+    expect(root.style.transform).toContain('rotateX(0deg)');
+  });
+
+  it('works with maxRotation, invertRotation and Parallax.Layer', () => {
+    const { container } = render(
+      <Parallax trackWindow maxRotation={15} invertRotation>
+        <Parallax.Layer shift={10}>a</Parallax.Layer>
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 1000, clientY: 50 });
+    });
+    frames.flush();
+    expect(root.style.transform).toContain('rotateY(-15deg)');
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer.style.transform).toContain('translateX(-7.5px)');
+  });
+
+  it('hoverScale only over the card; the follow outside the card uses transitionDuration', () => {
+    const { container } = render(
+      <Parallax trackWindow hoverScale={1.1}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 1000, clientY: 50 });
+    });
+    frames.flush();
+    expect(root.style.transform).not.toContain('scale');
+    expect(root.style.transition).toBe('transform 300ms ease-out');
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transform).toContain('scale(1.1)');
+    expect(root.style.transition).toBe('transform 100ms ease-out');
+    // Leaving the card does not reset it while tracking (relatedTarget: the page, not outside the window)
+    act(() => {
+      fireEvent.mouseLeave(outerBox, { relatedTarget: document.body });
+    });
+    expect(root).toHaveAttribute('data-active');
+  });
+
+  it('returns to rest when the pointer leaves the window', () => {
+    const { container } = render(<Parallax trackWindow>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 1000, clientY: 50 });
+    });
+    frames.flush();
+    act(() => {
+      fireEvent.mouseOut(window, { relatedTarget: null });
+    });
+    expect(root).not.toHaveAttribute('data-active');
+    expect(root.style.transform).toContain('rotateY(0deg)');
+  });
+
+  it('removes the listener on unmount and when the prop turns off; none while disabled', () => {
+    const add = jest.spyOn(window, 'addEventListener');
+    const remove = jest.spyOn(window, 'removeEventListener');
+    const moves = (spy: jest.SpyInstance) =>
+      spy.mock.calls.filter(([type]) => type === 'mousemove').length;
+
+    const { rerender, unmount } = renderStable(<Parallax trackWindow>x</Parallax>);
+    expect(moves(add)).toBe(1);
+    rerender(<Parallax trackWindow={false}>x</Parallax>);
+    expect(moves(remove)).toBe(1);
+    rerender(<Parallax trackWindow>x</Parallax>);
+    expect(moves(add)).toBe(2);
+    unmount();
+    expect(moves(remove)).toBe(2);
+
+    add.mockClear();
+    render(
+      <Parallax trackWindow disabled>
+        x
+      </Parallax>
+    );
+    expect(moves(add)).toBe(0);
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it('none under reduced motion', () => {
+    const restore = mockReducedMotion();
+    const add = jest.spyOn(window, 'addEventListener');
+    render(<Parallax trackWindow>x</Parallax>);
+    expect(add.mock.calls.filter(([type]) => type === 'mousemove').length).toBe(0);
+    add.mockRestore();
+    restore();
+  });
+
+  it('still at most one frame per move', () => {
+    const { container } = render(<Parallax trackWindow>x</Parallax>);
+    const { outerBox } = getBoxes(container);
+    stubRect(outerBox);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+      fireEvent.mouseMove(outerBox, { clientX: 10, clientY: 10 });
+      fireEvent.mouseMove(window, { clientX: 20, clientY: 10 });
+      fireEvent.mouseMove(window, { clientX: 30, clientY: 10 });
+    });
+    expect(frames.pending()).toBe(1);
+  });
+});
+
+describe('#81 Parallax.Layer shift and z', () => {
+  function tiltBy(outerBox: HTMLElement, presses: number) {
+    act(() => {
+      fireEvent.focus(outerBox);
+    });
+    for (let i = 0; i < presses; i += 1) {
+      act(() => {
+        fireEvent.keyDown(outerBox, { key: 'ArrowRight' });
+      });
+    }
+  }
+
+  it('without shift and z, transforms as before', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled>
+        <Parallax.Layer depth={2}>a</Parallax.Layer>
+      </Parallax>
+    );
+    tiltBy(getBoxes(container).outerBox, 1);
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    expect(layer.style.transform).toBe('translateX(10px) translateY(0px)');
+  });
+
+  it.each([20, 40, 80])(
+    'with shift, depth × shift px at the edge for threshold %i, clamped beyond',
+    (threshold) => {
+      const { container } = render(
+        <Parallax keyboardEnabled threshold={threshold} keyboardStep={threshold / 2}>
+          <Parallax.Layer depth={0.5} shift={20}>
+            a
+          </Parallax.Layer>
+        </Parallax>
+      );
+      const { outerBox } = getBoxes(container);
+      const layer = () => container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+      tiltBy(outerBox, 1);
+      expect(layer().style.transform).toBe('translateX(10px) translateY(0px)');
+      tiltBy(outerBox, 1);
+      expect(layer().style.transform).toBe('translateX(10px) translateY(0px)');
+    }
+  );
+
+  it('z lifts the layer and turns on preserve-3d on the content only while mounted', () => {
+    function Tree({ lifted }: { lifted: boolean }) {
+      return (
+        <Parallax>
+          {lifted && <Parallax.Layer z={40}>a</Parallax.Layer>}
+          <Parallax.Layer>b</Parallax.Layer>
+        </Parallax>
+      );
+    }
+    const { container, rerender } = renderStable(<Tree lifted={false} />);
+    const content = () => container.querySelector('.mantine-Parallax-content') as HTMLElement;
+    // jsdom does not know transform-style: React's assignment is readable, its absence is undefined
+    expect(content().style.transformStyle).toBeFalsy();
+    rerender(<Tree lifted />);
+    expect(content().style.transformStyle).toBe('preserve-3d');
+    const layers = container.querySelectorAll('.mantine-Parallax-layer');
+    expect((layers[0] as HTMLElement).style.transform).toBe(
+      'translateX(0px) translateY(0px) translateZ(40px)'
+    );
+    rerender(<Tree lifted={false} />);
+    expect(content().style.transformStyle).toBeFalsy();
+  });
+});
+
+describe('#80 light on the compositor', () => {
+  it("'transform' writes no gradient string per frame, only variables", () => {
+    const { container } = render(
+      <Parallax lightEffect lightMotion="transform">
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    expect(light).toHaveAttribute('data-motion', 'transform');
+    expect(light.style.getPropertyValue('--parallax-light-gradient')).toContain('radial-gradient');
+    hoverAt(outerBox, 150, 25);
+    expect(light.style.background).toBe('');
+    expect(light.style.backgroundImage).toBe('');
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('75');
+    expect(root.style.getPropertyValue('--parallax-pointer-y')).toBe('25');
+  });
+
+  it("at the centre, 'transform' draws the same stops as 'background'", () => {
+    const { container } = render(
+      <Parallax lightEffect lightMotion="transform" lightIntensity={0.2} lightSize={50}>
+        x
+      </Parallax>
+    );
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    // On a layer twice the card's size, half the stops reach the same distance
+    expect(light.style.getPropertyValue('--parallax-light-gradient')).toBe(
+      'radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .1) 10%, rgba(255,255,255,0) 25%)'
+    );
+  });
+
+  it('linear: a direction for the band', () => {
+    const { container } = render(
+      <Parallax
+        lightEffect
+        lightMotion="transform"
+        lightGradientType="linear"
+        lightGradientAngle={90}
+      >
+        x
+      </Parallax>
+    );
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    expect(light.style.getPropertyValue('--parallax-light-dir-x')).toBe('1');
+    expect(light.style.getPropertyValue('--parallax-light-dir-y')).toBe('0');
+  });
+
+  // jsdom drops every gradient it is given, so the 'background' gradient itself is checked in the
+  // browser; here, that the default keeps the motion attribute and draws no compositor layer.
+  it("'background' is the default", () => {
+    const { container } = render(<Parallax lightEffect>x</Parallax>);
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    expect(light).toHaveAttribute('data-motion', 'background');
+    expect(light.style.getPropertyValue('--parallax-light-gradient')).toBe('');
+  });
+});
+
+describe('#82 glare types', () => {
+  it('band is unchanged by default', () => {
+    const { container } = render(<Parallax glareEffect>x</Parallax>);
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    expect(glare).toHaveAttribute('data-type', 'band');
+    expect(glare.style.opacity).toBe('0');
+    expect(glare.style.transition).toBe('opacity 300ms ease-out, background 100ms ease-out');
+  });
+
+  it.each(['spot', 'sheen'] as const)('%s: only variables change per frame', (glareType) => {
+    const { container } = render(
+      <Parallax glareEffect glareType={glareType} glareColor="red">
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    expect(glare).toHaveAttribute('data-type', glareType);
+    hoverAt(outerBox, 200, 0);
+    expect(glare.style.background).toBe('');
+    expect(glare.style.opacity).toBe('');
+    expect(root.style.getPropertyValue('--parallax-ratio-x')).toBe('1');
+    expect(root.style.getPropertyValue('--parallax-ratio-y')).toBe('-1');
+    expect(root.style.getPropertyValue('--parallax-glare-color')).toContain(
+      'var(--mantine-color-red'
+    );
+  });
+});
+
+describe('#83 touchAction', () => {
+  it('default none while touch is on; none set when off or disabled', () => {
+    const { container, rerender } = render(<Parallax>x</Parallax>);
+    expect(getBoxes(container).outerBox.style.touchAction).toBe('none');
+    rerender(<Parallax touchEnabled={false}>x</Parallax>);
+    expect(getBoxes(container).outerBox.style.touchAction).toBe('');
+    rerender(<Parallax disabled>x</Parallax>);
+    expect(getBoxes(container).outerBox.style.touchAction).toBe('');
+  });
+
+  it('pan-y lands on the wrapper', () => {
+    const { container } = render(<Parallax touchAction="pan-y">x</Parallax>);
+    expect(getBoxes(container).outerBox.style.touchAction).toBe('pan-y');
+  });
+});
+
+describe('#84 shadowElevation', () => {
+  it('unset: the box-shadow as before', () => {
+    const { container } = render(<Parallax shadowEffect>x</Parallax>);
+    expect(getBoxes(container).root.style.boxShadow).toBe('0px 0px 30px rgba(0, 0, 0, 0.4)');
+  });
+
+  it('set: below the card at rest, deeper while active, colours from variables', () => {
+    const { container } = render(
+      <Parallax shadowEffect shadowElevation={14}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const rest = root.style.boxShadow;
+    expect(rest).toContain('0px 14px 36px -10px var(--parallax-shadow-color)');
+    expect(rest).toContain('var(--parallax-shadow-ambient)');
+    expect(root.style.getPropertyValue('--parallax-shadow-color')).toBe('');
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.boxShadow).toContain('0px 22px 50px -10px');
+  });
+
+  it('shadowColor still sets the colour', () => {
+    const { container } = render(
+      <Parallax shadowEffect shadowElevation={14} shadowColor="blue">
+        x
+      </Parallax>
+    );
+    expect(getBoxes(container).root.style.getPropertyValue('--parallax-shadow-color')).toContain(
+      'var(--mantine-color-blue'
+    );
+  });
+});
+
+describe('#85 wrapper selector and keys for the light', () => {
+  it('wrapper selector with a static class, classNames and styles', () => {
+    const { container } = render(
+      <Parallax classNames={{ wrapper: 'ring' }} styles={{ wrapper: { color: 'red' } }}>
+        x
+      </Parallax>
+    );
+    const { outerBox } = getBoxes(container);
+    expect(outerBox).toHaveClass('mantine-Parallax-wrapper');
+    expect(outerBox).toHaveClass('ring');
+    expect(outerBox.style.color).toBe('red');
+    expect(outerBox.style.position).toBe('relative');
+  });
+
+  it('arrow keys move the light and the glare', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled lightEffect glareEffect>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.focus(outerBox);
+    });
+    act(() => {
+      fireEvent.keyDown(outerBox, { key: 'ArrowRight' });
+    });
+    // Light and glare draw from this position (their gradients are checked in the browser: jsdom
+    // drops gradients); before, the keys left it at the centre
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('60');
+    expect(root.style.getPropertyValue('--parallax-pointer-y')).toBe('50');
+  });
+});
+
+describe('#86 enterTransitionDuration', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('unset: as before', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transition).toBe('transform 100ms ease-out');
+  });
+
+  it('the card and the layers use it right after enter, then the move duration', () => {
+    const { container } = render(
+      <Parallax enterTransitionDuration={250}>
+        <Parallax.Layer>a</Parallax.Layer>
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transition).toBe('transform 250ms ease-out');
+    expect(layer.style.transition).toBe('transform 250ms ease-out');
+    act(() => {
+      jest.advanceTimersByTime(250);
+    });
+    expect(root.style.transition).toBe('transform 100ms ease-out');
+    expect(layer.style.transition).toBe('transform 100ms ease-out');
+  });
+
+  it('no effect with springEffect', () => {
+    const { container } = render(
+      <Parallax enterTransitionDuration={250} springEffect>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root.style.transition).toBe('background-position 300ms ease-out');
+  });
+});
+
+describe('#87 live variables, data-active, restyling', () => {
+  it('the four live variables and data-active are present and update', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('50');
+    expect(root.style.getPropertyValue('--parallax-ratio-x')).toBe('0');
+    expect(root).not.toHaveAttribute('data-active');
+    hoverAt(outerBox, 50, 75);
+    expect(root).toHaveAttribute('data-active');
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('25');
+    expect(root.style.getPropertyValue('--parallax-pointer-y')).toBe('75');
+    expect(root.style.getPropertyValue('--parallax-ratio-x')).toBe('-0.5');
+    expect(root.style.getPropertyValue('--parallax-ratio-y')).toBe('0.5');
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(root).not.toHaveAttribute('data-active');
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('50');
+  });
+
+  it('classNames reach the glare and the light', () => {
+    const { container } = render(
+      <Parallax lightEffect glareEffect classNames={{ glare: 'g', light: 'l' }}>
+        x
+      </Parallax>
+    );
+    expect(container.querySelector('.mantine-Parallax-glare')).toHaveClass('g');
+    expect(container.querySelector('.mantine-Parallax-light')).toHaveClass('l');
+  });
+
+  it('the content wrapper keeps no inline layout', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const content = container.querySelector('.mantine-Parallax-content') as HTMLElement;
+    expect(content.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('#88 reducedMotionFeedback', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    restore = mockReducedMotion();
+  });
+  afterEach(() => restore());
+
+  it('off: under reduced motion the card stays inert', () => {
+    const { container } = render(<Parallax glareEffect>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root).not.toHaveAttribute('data-active');
+    expect(root.style.transition).toBe('none');
+  });
+
+  it('on: hovering changes only opacity and shadow; the transform stays at rest', () => {
+    const { container } = render(
+      <Parallax reducedMotionFeedback glareEffect shadowEffect hoverScale={1.1}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const restTransform = root.style.transform;
+    const restShadow = root.style.boxShadow;
+    hoverAt(outerBox, 200, 0);
+    expect(root).toHaveAttribute('data-active');
+    expect(root.style.transform).toBe(restTransform);
+    expect(root.style.boxShadow).not.toBe(restShadow);
+    expect(root.style.boxShadow).toContain('0px 0px 45px');
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    expect(glare.style.opacity).toBe('0.4');
+    expect(glare.style.transition).toBe('opacity 300ms ease-out');
+    expect(root.style.getPropertyValue('--parallax-pointer-x')).toBe('50');
+  });
+
+  it('on: focus activates without moving, onHoverChange as usual', () => {
+    const onHoverChange = jest.fn();
+    const { container } = render(
+      <Parallax reducedMotionFeedback keyboardEnabled onHoverChange={onHoverChange}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.focus(outerBox);
+    });
+    act(() => {
+      fireEvent.keyDown(outerBox, { key: 'ArrowUp' });
+    });
+    expect(root.style.transform).toContain('rotateX(0deg)');
+    expect(onHoverChange).toHaveBeenCalledWith(true);
+  });
+});
