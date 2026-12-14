@@ -839,16 +839,8 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
           : 'center center';
   }
 
-  const overlayStyle = (zIndex: number): CSSProperties => ({
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    pointerEvents: 'none',
-    zIndex,
-    borderRadius: 'inherit',
-  });
+  // The overlays' geometry lives in the CSS module; only the stacking depends on props
+  const overlayStyle = (zIndex: number): CSSProperties => ({ zIndex });
 
   // Light
   let lightStyle: CSSProperties = {};
