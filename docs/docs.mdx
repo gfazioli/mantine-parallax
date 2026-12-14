@@ -131,7 +131,7 @@ Parallax does not draw a focus ring. The focusable element is the untilted wrapp
 
 <Demo data={demos.transitions} />
 
-`transitionDuration` (default 300 ms) times the return to rest. `hoverTransitionDuration` times the moves while the card is active (the card, the layers, the `contentParallax` children and the glare); it defaults to a third of `transitionDuration`, and `0` follows the pointer with no transition. `enterTransitionDuration` gives the first move after the card becomes active its own, longer duration, so a pointer that enters near an edge does not snap the card to the edge angle; try 250. It has no effect with `springEffect`. `transitionEasing` (default `'ease-out'`) takes any CSS timing function.
+`transitionDuration` (default 300 ms) times the return to rest. `hoverTransitionDuration` times the moves while the card is active (the card, the layers, the `contentParallax` children and the glare); it defaults to a third of `transitionDuration`, and `0` follows the pointer with no transition. With `trackWindow`, a pointer outside the card moves it with `transitionDuration` instead, so the card glides toward a pointer far away rather than jumping. `enterTransitionDuration` gives the first move after the card becomes active its own, longer duration, so a pointer that enters near an edge does not snap the card to the edge angle; try 250. It has no effect with `springEffect`. `transitionEasing` (default `'ease-out'`) takes any CSS timing function.
 
 ## Tracking hover
 

@@ -3,7 +3,7 @@ import { Box, Code, Stack, Text } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
 
 function Demo() {
-  const { ref, rotateX, rotateY, isActive, source } = useParallax<HTMLDivElement>({
+  const { ref, rotateX, rotateY, isActive, source, reducedMotion } = useParallax<HTMLDivElement>({
     threshold: 24,
     keyboardEnabled: true,
   });
@@ -17,7 +17,8 @@ function Demo() {
         aria-label="Tilting card. Use the arrow keys to tilt it, Escape to reset it."
         w="100%"
         maw={280}
-        style={{ perspective: '800px', touchAction: 'none' }}
+        // Under reduced motion the hook turns the input off: let the page scroll again
+        style={{ perspective: '800px', touchAction: reducedMotion ? 'auto' : 'none' }}
       >
         {/* The element that tilts */}
         <Box
@@ -49,7 +50,7 @@ import { useParallax } from '@gfazioli/mantine-parallax';
 import { Box, Code, Stack, Text } from '@mantine/core';
 
 function Demo() {
-  const { ref, rotateX, rotateY, isActive, source } = useParallax<HTMLDivElement>({
+  const { ref, rotateX, rotateY, isActive, source, reducedMotion } = useParallax<HTMLDivElement>({
     threshold: 24,
     keyboardEnabled: true,
   });
@@ -63,7 +64,8 @@ function Demo() {
         aria-label="Tilting card. Use the arrow keys to tilt it, Escape to reset it."
         w="100%"
         maw={280}
-        style={{ perspective: '800px', touchAction: 'none' }}
+        // Under reduced motion the hook turns the input off: let the page scroll again
+        style={{ perspective: '800px', touchAction: reducedMotion ? 'auto' : 'none' }}
       >
         {/* The element that tilts */}
         <Box

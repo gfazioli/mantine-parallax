@@ -675,15 +675,22 @@ function ElevationRow({ surface }: { surface: string }) {
 export function ShadowElevation() {
   return (
     <Stack gap={0} maw={1000}>
-      <Box p={48} bg="var(--mantine-color-white)" c="var(--mantine-color-black)">
+      {/* The shadow colors use light-dark(): each row sets its own color-scheme, whatever the
+          toolbar's theme */}
+      <Box
+        p={48}
+        bg="var(--mantine-color-white)"
+        c="var(--mantine-color-black)"
+        style={{ colorScheme: 'light' }}
+      >
         <ElevationRow surface="var(--mantine-color-white)" />
       </Box>
-      {/* The CSS module picks the dark shadow colors under any data-mantine-color-scheme="dark" */}
       <Box
         p={48}
         bg="var(--mantine-color-dark-7)"
         c="var(--mantine-color-dark-0)"
         data-mantine-color-scheme="dark"
+        style={{ colorScheme: 'dark' }}
       >
         <ElevationRow surface="var(--mantine-color-dark-7)" />
       </Box>
