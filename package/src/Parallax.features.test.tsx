@@ -549,8 +549,10 @@ describe('#70 trackWindow', () => {
     });
     frames.flush();
     expect(root.style.transform).toContain('rotateY(-15deg)');
+    // maxRotation is the edge the card reaches: the layer travels its full shift there
     const layer = container.querySelector('.mantine-Parallax-layer') as HTMLElement;
-    expect(layer.style.transform).toContain('translateX(-7.5px)');
+    expect(layer.style.transform).toContain('translateX(-10px)');
+    expect(root.style.getPropertyValue('--parallax-ratio-x')).toBe('-1');
   });
 
   it('hoverScale only over the card; the follow outside the card uses transitionDuration', () => {
@@ -900,7 +902,15 @@ describe('#85 wrapper selector and keys for the light', () => {
     expect(outerBox).toHaveClass('mantine-Parallax-wrapper');
     expect(outerBox).toHaveClass('ring');
     expect(outerBox.style.color).toBe('red');
-    expect(outerBox.style.position).toBe('relative');
+    // position comes from the CSS module, so styles.wrapper can override it
+    expect(outerBox.style.position).toBe('');
+  });
+
+  it('styles.wrapper overrides the static position', () => {
+    const { container } = render(
+      <Parallax styles={{ wrapper: { position: 'sticky' } }}>x</Parallax>
+    );
+    expect(getBoxes(container).outerBox.style.position).toBe('sticky');
   });
 
   it('arrow keys move the light and the glare', () => {
@@ -1111,21 +1121,65 @@ describe('review fixes', () => {
 
   it('trackWindow with reducedMotionFeedback under reduced motion still answers a hover', () => {
     const restore = mockReducedMotion();
-    const { container } = render(
-      <Parallax trackWindow reducedMotionFeedback>
-        x
+    try {
+      const { container } = render(
+        <Parallax trackWindow reducedMotionFeedback>
+          x
+        </Parallax>
+      );
+      const { root, outerBox } = getBoxes(container);
+      act(() => {
+        fireEvent.mouseEnter(outerBox);
+      });
+      expect(root).toHaveAttribute('data-active');
+      expect(root.style.transform).toContain('rotateX(0deg)');
+      act(() => {
+        fireEvent.mouseLeave(outerBox, { relatedTarget: document.body });
+      });
+      expect(root).not.toHaveAttribute('data-active');
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('keys as in 4.0: an onKeyDown prop on the wrapper', () => {
+  it('a child that stops a key keeps it; the wrapper itself still tilts', () => {
+    const { container, getByTestId } = render(
+      <Parallax keyboardEnabled>
+        <input data-testid="field" onKeyDown={(e) => e.stopPropagation()} />
       </Parallax>
     );
     const { root, outerBox } = getBoxes(container);
+    let notPrevented = true;
     act(() => {
-      fireEvent.mouseEnter(outerBox);
+      notPrevented = fireEvent.keyDown(getByTestId('field'), { key: 'ArrowRight' });
     });
-    expect(root).toHaveAttribute('data-active');
-    expect(root.style.transform).toContain('rotateX(0deg)');
+    expect(notPrevented).toBe(true);
+    expect(root.style.transform).toContain('rotateY(0deg)');
     act(() => {
-      fireEvent.mouseLeave(outerBox, { relatedTarget: document.body });
+      fireEvent.keyDown(outerBox, { key: 'ArrowRight' });
     });
-    expect(root).not.toHaveAttribute('data-active');
-    restore();
+    expect(root.style.transform).toContain('rotateY(5deg)');
+  });
+
+  it('an ancestor that stops the key does not take it from the card', () => {
+    const { container } = render(
+      <div role="presentation" onKeyDown={(e) => e.stopPropagation()}>
+        <Parallax keyboardEnabled>x</Parallax>
+      </div>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.keyDown(outerBox, { key: 'ArrowRight' });
+    });
+    expect(root.style.transform).toContain('rotateY(5deg)');
+  });
+
+  it('binds no native key listener on the document', () => {
+    const add = jest.spyOn(document, 'addEventListener');
+    render(<Parallax keyboardEnabled>x</Parallax>);
+    expect(add.mock.calls.map(([type]) => type)).not.toContain('keydown');
+    add.mockRestore();
   });
 });

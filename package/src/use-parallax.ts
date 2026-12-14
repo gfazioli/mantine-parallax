@@ -1,4 +1,4 @@
-import { clamp, useReducedMotion } from '@mantine/hooks';
+import { clamp, useIsomorphicEffect, useReducedMotion } from '@mantine/hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** The input that drives the rotation. */
@@ -35,7 +35,12 @@ export interface UseParallaxOptions {
   /** Degrees of rotation per degree of device tilt. @default 1 */
   gyroscopeSensitivity?: number;
 
-  /** Arrow keys tilt, Escape resets; the element must be focusable. @default false */
+  /**
+   * Arrow keys tilt, Escape resets; the element must be focusable. Keys are read where the
+   * element's root (the document, or its shadow root) receives them, after React has dispatched
+   * them: a child that stops a key's propagation keeps it, and so does an ancestor that stops it.
+   * @default false
+   */
   keyboardEnabled?: boolean;
 
   /** Degrees per arrow key press. @default 5 */
@@ -90,7 +95,10 @@ export interface UseParallaxReturnValue<T extends HTMLElement = HTMLElement> {
   /** The input that last drove the element, `null` before the first. */
   source: ParallaxInputSource | null;
 
-  /** Pointer position over the element, 0 to 100 (50 at rest). */
+  /**
+   * Pointer position over the element, 0 to 100 (50 at rest). A finger that drags past the edge
+   * goes beyond that range, as the tilt does.
+   */
   pointerX: number;
 
   /** Pointer position over the element, 0 to 100 (50 at rest). */
@@ -121,9 +129,35 @@ interface DeviceOrientationEventWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
+/** How a component built on the hook takes the keys; not part of the public API. */
+export interface ParallaxEngineOptions {
+  /** Bind the keys natively on the element's root; false when the caller passes `onKeyDown`. */
+  nativeKeys: boolean;
+}
+
+export interface ParallaxEngineReturnValue<
+  T extends HTMLElement,
+> extends UseParallaxReturnValue<T> {
+  /** The key handler, for a caller that binds it as a React `onKeyDown` prop. */
+  onKeyDown: (event: KeyboardEvent) => void;
+}
+
+/**
+ * A headless parallax tilt for any element: pointer, touch, arrow keys, gyroscope, window
+ * tracking and spring, bound through the returned `ref`.
+ */
 export function useParallax<T extends HTMLElement = HTMLElement>(
   options: UseParallaxOptions = {}
 ): UseParallaxReturnValue<T> {
+  const { onKeyDown: _onKeyDown, ...result } = useParallaxEngine<T>(options, { nativeKeys: true });
+  return result;
+}
+
+/** The hook's engine. `Parallax` binds the keys as a React prop, so it handles them as 4.0 did. */
+export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
+  options: UseParallaxOptions,
+  { nativeKeys }: ParallaxEngineOptions
+): ParallaxEngineReturnValue<T> {
   const {
     threshold = 40,
     maxRotation,
@@ -181,19 +215,23 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
   const lastFrameTimeRef = useRef(0);
   const springStiffnessRef = useRef(springStiffness);
   const springDampingRef = useRef(springDamping);
-  springStiffnessRef.current = springStiffness;
-  springDampingRef.current = springDamping;
 
   // Gyroscope state
-  const gyroBaselineRef = useRef<{ beta: number; gamma: number } | null>(null);
+  // The baseline of each angle is its first real reading
+  const gyroBaselineRef = useRef<{ beta: number | null; gamma: number | null } | null>(null);
   const gyroLastRef = useRef<{ beta: number; gamma: number } | null>(null);
   const gyroPermissionRef = useRef<OrientationPermission>('pending');
   const gyroActiveRef = useRef(false);
 
   const onRotationChangeRef = useRef(onRotationChange);
-  onRotationChangeRef.current = onRotationChange;
   const onHoverChangeRef = useRef(onHoverChange);
-  onHoverChangeRef.current = onHoverChange;
+  // The loop and the native listeners read the values of the last committed render
+  useIsomorphicEffect(() => {
+    springStiffnessRef.current = springStiffness;
+    springDampingRef.current = springDamping;
+    onRotationChangeRef.current = onRotationChange;
+    onHoverChangeRef.current = onHoverChange;
+  });
 
   const updateRotation = useCallback((next: Point) => {
     rotationRef.current = next;
@@ -349,6 +387,10 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
 
         // One layout read per frame, however many pointer events arrived since the last one
         const rect = node.getBoundingClientRect();
+        // A hidden element (display: none) has no box to measure against
+        if (!rect.width || !rect.height) {
+          return;
+        }
         const mouseX = clientX - rect.left;
         const mouseY = clientY - rect.top;
         const sign = invertRotation ? -1 : 1;
@@ -399,21 +441,23 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         return;
       }
 
-      // After the baseline, a missing angle keeps its last value
+      // Each angle takes its baseline from its first reading; a missing angle keeps its last value
+      if (!gyroBaselineRef.current) {
+        gyroBaselineRef.current = { beta: null, gamma: null };
+      }
+      const baseline = gyroBaselineRef.current;
+      baseline.beta ??= e.beta;
+      baseline.gamma ??= e.gamma;
       const beta = e.beta ?? last?.beta ?? 0; // front-back tilt (-180 to 180)
       const gamma = e.gamma ?? last?.gamma ?? 0; // left-right tilt (-90 to 90)
       gyroLastRef.current = { beta, gamma };
 
-      if (!gyroBaselineRef.current) {
-        gyroBaselineRef.current = { beta, gamma };
-      }
-
       const sign = invertRotation ? -1 : 1;
       const rotateX = clampRotation(
-        sign * (beta - gyroBaselineRef.current.beta) * gyroscopeSensitivity
+        sign * (baseline.beta === null ? 0 : beta - baseline.beta) * gyroscopeSensitivity
       );
       const rotateY = clampRotation(
-        sign * (gamma - gyroBaselineRef.current.gamma) * gyroscopeSensitivity
+        sign * (baseline.gamma === null ? 0 : gamma - baseline.gamma) * gyroscopeSensitivity
       );
 
       if (!gyroActiveRef.current) {
@@ -441,6 +485,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
   const hasDeviceOrientation = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
   const gyroAllowed = hasDeviceOrientation && gyroscopeEnabled && !isDisabled && !still;
 
+  const [gyroGranted, setGyroGranted] = useState(false);
   const requestGyroscopePermission = useCallback(async () => {
     if (
       !gyroAllowed ||
@@ -463,12 +508,14 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       gyroPermissionRef.current = 'granted';
     }
 
+    // The effect attaches the listener, so a grant that resolves after an unmount or a
+    // disable attaches nothing
     if (gyroPermissionRef.current === 'granted') {
       gyroBaselineRef.current = null;
       gyroLastRef.current = null;
-      window.addEventListener('deviceorientation', handleDeviceOrientation);
+      setGyroGranted(true);
     }
-  }, [gyroAllowed, handleDeviceOrientation]);
+  }, [gyroAllowed]);
 
   useEffect(() => {
     if (!gyroAllowed) {
@@ -502,6 +549,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     };
   }, [
     gyroAllowed,
+    gyroGranted,
     hasDeviceOrientation,
     handleDeviceOrientation,
     resetOnLeave,
@@ -542,6 +590,11 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
           return;
       }
       e.preventDefault();
+      // The keys take over: a pointer frame still queued must not restore the pointer's tilt
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
 
       activate('keyboard');
       if (still) {
@@ -567,7 +620,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
   // Window tracking: a passive listener on window feeds the same frame path
   const tracking = trackWindow !== false && !isDisabled && !still;
 
-  // Latest handlers, read by the native listeners bound once per element
+  // The handlers of the last committed render, read by the native listeners bound once per element
   const handlersRef = useRef({
     mouseenter: (_e: MouseEvent) => {},
     mouseleave: (_e: MouseEvent) => {},
@@ -581,7 +634,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     click: (_e: MouseEvent) => {},
   });
 
-  handlersRef.current = {
+  const handlers: typeof handlersRef.current = {
     mouseenter: () => {
       setIsPointerOver(true);
       if (!tracking) {
@@ -627,8 +680,10 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         activate('keyboard');
       }
     },
-    focusout: () => {
-      if (keyboardEnabled) {
+    focusout: (e) => {
+      // Focus moving between the card's own elements stays inside: no exit and new entry
+      const next = e.relatedTarget;
+      if (keyboardEnabled && !(next instanceof Node && node?.contains(next))) {
         deactivate();
       }
     },
@@ -638,6 +693,9 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       }
     },
   };
+  useIsomorphicEffect(() => {
+    handlersRef.current = handlers;
+  });
 
   useEffect(() => {
     if (!node) {
@@ -657,24 +715,32 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       ['click', (e) => handlersRef.current.click(e)],
     ];
     listeners.forEach(([type, fn, opts]) => node.addEventListener(type, fn, opts));
-    return () => listeners.forEach(([type, fn]) => node.removeEventListener(type, fn));
-  }, [node]);
-
-  // Keys are read on the document, after React has dispatched the event: a child that stops a
-  // key's propagation (an input inside the card) keeps it, as with an onKeyDown prop
-  useEffect(() => {
-    if (!node || !keyboardEnabled) {
-      return;
-    }
-    const doc = node.ownerDocument;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.composedPath().includes(node)) {
-        handlersRef.current.keydown(e);
+    return () => {
+      listeners.forEach(([type, fn]) => node.removeEventListener(type, fn));
+      // A frame queued for this element must not measure it once the ref moved on
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
       }
     };
-    doc.addEventListener('keydown', onKeyDown);
-    return () => doc.removeEventListener('keydown', onKeyDown);
-  }, [node, keyboardEnabled]);
+  }, [node]);
+
+  // Keys are read on the element's root (the document, or its shadow root), after React has
+  // dispatched them: a key a child stopped is skipped, also where React listens on that same root
+  // (cancelBubble), as with an onKeyDown prop
+  useEffect(() => {
+    if (!node || !keyboardEnabled || !nativeKeys) {
+      return;
+    }
+    const root = node.getRootNode();
+    const onKeyDown = (e: Event) => {
+      if (!e.cancelBubble && e.composedPath().includes(node)) {
+        handlersRef.current.keydown(e as KeyboardEvent);
+      }
+    };
+    root.addEventListener('keydown', onKeyDown);
+    return () => root.removeEventListener('keydown', onKeyDown);
+  }, [node, keyboardEnabled, nativeKeys]);
   useEffect(() => {
     if (!tracking || !node) {
       return;
@@ -716,6 +782,27 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       deactivate();
     }
   }, [isDisabled, deactivate]);
+
+  // Reduced motion turning on while the card is turned: back to rest at once, still answering
+  const wasStillRef = useRef(still);
+  useEffect(() => {
+    if (still && !wasStillRef.current) {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+      if (springRafRef.current) {
+        cancelAnimationFrame(springRafRef.current);
+        springRafRef.current = 0;
+      }
+      targetRotationRef.current = { x: 0, y: 0 };
+      springPositionRef.current = { x: 0, y: 0 };
+      springVelocityRef.current = { x: 0, y: 0 };
+      updateRotation({ x: 0, y: 0 });
+      setPointer(REST_POINTER);
+    }
+    wasStillRef.current = still;
+  }, [still, updateRotation]);
 
   // Keep the spring in step when it is toggled
   useEffect(() => {
@@ -766,5 +853,6 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     pointerX: pointer.x,
     pointerY: pointer.y,
     reducedMotion,
+    onKeyDown: handleKeyDown,
   };
 }

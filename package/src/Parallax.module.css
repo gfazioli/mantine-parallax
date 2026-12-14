@@ -1,3 +1,7 @@
+.wrapper {
+  position: relative;
+}
+
 .root {
   --parallax-shadow-color: light-dark(rgba(15, 18, 40, 0.3), rgba(0, 0, 0, 0.8));
   --parallax-shadow-ambient: light-dark(rgba(15, 18, 40, 0.12), rgba(0, 0, 0, 0.5));
@@ -136,9 +140,12 @@
   }
 }
 
+/* The same selectors as the rules above, so the reset wins at rest and while active */
 @media (prefers-reduced-motion: reduce) {
-  .light::before,
-  .glare::before {
+  .light[data-motion='transform']::before,
+  .root[data-active] > .light[data-motion='transform']::before,
+  .glare[data-type]::before,
+  .root[data-active] > .glare[data-type]::before {
     transition: none;
   }
 }

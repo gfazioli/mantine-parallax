@@ -23,7 +23,7 @@ import {
   type ParallaxLayerProps,
   type ParallaxLayerStylesNames,
 } from './ParallaxLayer';
-import { useParallax } from './use-parallax';
+import { useParallaxEngine } from './use-parallax';
 import classes from './Parallax.module.css';
 
 export type ParallaxStylesNames = 'wrapper' | 'root' | 'content' | 'light' | 'glare' | 'layer';
@@ -653,25 +653,29 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     ...others
   } = props;
 
-  const parallax = useParallax<HTMLDivElement>({
-    threshold,
-    maxRotation,
-    invertRotation,
-    resetOnLeave,
-    disabled,
-    touchEnabled,
-    gyroscopeEnabled,
-    gyroscopeSensitivity,
-    keyboardEnabled,
-    keyboardStep,
-    springEffect,
-    springStiffness,
-    springDamping,
-    trackWindow,
-    reducedMotionFeedback,
-    onRotationChange,
-    onHoverChange,
-  });
+  // Keys come through the wrapper's onKeyDown prop, so children and ancestors see them as in 4.0
+  const parallax = useParallaxEngine<HTMLDivElement>(
+    {
+      threshold,
+      maxRotation,
+      invertRotation,
+      resetOnLeave,
+      disabled,
+      touchEnabled,
+      gyroscopeEnabled,
+      gyroscopeSensitivity,
+      keyboardEnabled,
+      keyboardStep,
+      springEffect,
+      springStiffness,
+      springDamping,
+      trackWindow,
+      reducedMotionFeedback,
+      onRotationChange,
+      onHoverChange,
+    },
+    { nativeKeys: false }
+  );
 
   const prefersReducedMotion = parallax.reducedMotion;
   const isDisabled = disabled || (prefersReducedMotion && !reducedMotionFeedback);
@@ -753,7 +757,9 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     (!trackWindow || parallax.source !== 'pointer' || parallax.isPointerOver);
   const scaleValue = scaled ? ` scale(${hoverScale})` : '';
 
-  const edgeAngle = threshold / 2;
+  // The largest angle the card reaches: half the threshold, or maxRotation when it is lower
+  const edgeAngle =
+    maxRotation === undefined ? threshold / 2 : Math.min(threshold / 2, maxRotation);
   const glarePosition = still ? STILL_GLARE : { x: parallax.pointerX, y: parallax.pointerY };
 
   // Shadow
@@ -967,10 +973,9 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         role={keyboardEnabled ? 'group' : undefined}
         aria-roledescription={keyboardEnabled ? keyboardRoleDescription : undefined}
         aria-label={keyboardEnabled ? keyboardLabel : undefined}
+        onKeyDown={keyboardEnabled ? (e) => parallax.onKeyDown(e.nativeEvent) : undefined}
         {...getStyles('wrapper', {
           style: {
-            position: 'relative',
-            overflow: 'visible',
             touchAction: touchEnabled && !isDisabled ? touchAction : undefined,
             outline: keyboardEnabled ? undefined : 'none',
           },
