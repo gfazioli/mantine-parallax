@@ -1,22 +1,24 @@
 import { Parallax } from '@gfazioli/mantine-parallax';
 import { Center, Paper, Text, Title } from '@mantine/core';
-import { clamp, useWindowScroll } from '@mantine/hooks';
+import { clamp, useViewportSize, useWindowScroll } from '@mantine/hooks';
 import { MantineDemo } from '@mantinex/demo';
 import { useEffect, useRef, useState } from 'react';
 
 function Demo() {
   const ref = useRef<HTMLDivElement>(null);
   const [scroll] = useWindowScroll();
+  const { height } = useViewportSize();
   const [rotationX, setRotationX] = useState(0);
 
-  // The card lies flat in the middle of the window and leans as it moves away from it
+  // The card lies flat in the middle of the window and leans as it moves away from it, on every
+  // scroll and every resize
   useEffect(() => {
     const rect = ref.current?.getBoundingClientRect();
     if (rect) {
       const offset = rect.top + rect.height / 2 - window.innerHeight / 2;
       setRotationX(clamp(offset / 8, -50, 50));
     }
-  }, [scroll.y]);
+  }, [scroll.y, height]);
 
   return (
     <Center ref={ref} h={400}>
@@ -37,21 +39,23 @@ const code = `
 import { useEffect, useRef, useState } from 'react';
 import { Parallax } from '@gfazioli/mantine-parallax';
 import { Center, Paper, Text, Title } from '@mantine/core';
-import { clamp, useWindowScroll } from '@mantine/hooks';
+import { clamp, useViewportSize, useWindowScroll } from '@mantine/hooks';
 
 function Demo() {
   const ref = useRef<HTMLDivElement>(null);
   const [scroll] = useWindowScroll();
+  const { height } = useViewportSize();
   const [rotationX, setRotationX] = useState(0);
 
-  // The card lies flat in the middle of the window and leans as it moves away from it
+  // The card lies flat in the middle of the window and leans as it moves away from it, on every
+  // scroll and every resize
   useEffect(() => {
     const rect = ref.current?.getBoundingClientRect();
     if (rect) {
       const offset = rect.top + rect.height / 2 - window.innerHeight / 2;
       setRotationX(clamp(offset / 8, -50, 50));
     }
-  }, [scroll.y]);
+  }, [scroll.y, height]);
 
   return (
     <Center ref={ref} h={400}>
