@@ -795,6 +795,28 @@ describe('#82 glare types', () => {
   });
 });
 
+describe('#82 glare colour default', () => {
+  it('unset: no colour variable, so spot and sheen fall back to white in CSS', () => {
+    const { container } = render(
+      <Parallax glareEffect glareType="spot">
+        x
+      </Parallax>
+    );
+    expect(getBoxes(container).root.style.getPropertyValue('--parallax-glare-color')).toBe('');
+  });
+
+  it('positive control: set, the variable carries it', () => {
+    const { container } = render(
+      <Parallax glareEffect glareType="spot" glareColor="rgba(255, 0, 0, 0.5)">
+        x
+      </Parallax>
+    );
+    expect(getBoxes(container).root.style.getPropertyValue('--parallax-glare-color')).toBe(
+      'rgba(255, 0, 0, 0.5)'
+    );
+  });
+});
+
 describe('#83 touchAction', () => {
   it('default none while touch is on; none set when off or disabled', () => {
     const { container, rerender } = render(<Parallax>x</Parallax>);
@@ -825,13 +847,34 @@ describe('#84 shadowElevation', () => {
     );
     const { root, outerBox } = getBoxes(container);
     const rest = root.style.boxShadow;
-    expect(rest).toContain('0px 14px 36px -10px var(--parallax-shadow-color)');
-    expect(rest).toContain('var(--parallax-shadow-ambient)');
+    // Multiples of the elevation: at 14, y 14, blur 30 + 5.6, spread -9.8; ambient 2 / 6.3
+    expect(rest).toBe(
+      '0px 14px 35.6px -9.8px var(--parallax-shadow-color), 0 2px 6.3px -1px var(--parallax-shadow-ambient)'
+    );
     expect(root.style.getPropertyValue('--parallax-shadow-color')).toBe('');
     act(() => {
       fireEvent.mouseEnter(outerBox);
     });
-    expect(root.style.boxShadow).toContain('0px 22px 50px -10px');
+    expect(root.style.boxShadow).toContain('0px 22.4px 49.6px -9.8px');
+    // It lifts over the move duration instead of snapping in
+    expect(root.style.transition).toBe('transform 100ms ease-out, box-shadow 100ms ease-out');
+  });
+
+  it('small and large elevations keep the key shadow visible below the card', () => {
+    const { container, rerender } = renderStable(
+      <Parallax shadowEffect shadowElevation={4}>
+        x
+      </Parallax>
+    );
+    const { root } = getBoxes(container);
+    expect(root.style.boxShadow).toContain('0px 4px 31.6px -2.8px');
+    rerender(
+      <Parallax shadowEffect shadowElevation={28}>
+        x
+      </Parallax>
+    );
+    expect(root.style.boxShadow).toContain('0px 28px 41.2px -19.6px');
+    expect(root.style.boxShadow).toContain('0 4px 12.6px -1px');
   });
 
   it('shadowColor still sets the colour', () => {

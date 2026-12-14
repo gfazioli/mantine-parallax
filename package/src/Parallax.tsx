@@ -122,7 +122,9 @@ export interface ParallaxBaseProps {
   /**
    * How the light follows the pointer. `'background'` redraws its gradient at the pointer on every
    * frame; `'transform'` draws it once and moves it on the compositor, so it glides back to the
-   * centre on leave. In `'transform'` the radial keeps one size instead of growing toward the corners.
+   * centre on leave, or fades out in place with `--parallax-light-rest-opacity: 0`. In `'transform'`
+   * the radial keeps one size instead of growing toward the corners. In `'background'` the light
+   * jumps back to the centre on leave, as before 4.1.0.
    * @default 'background'
    */
   lightMotion?: 'background' | 'transform';
@@ -352,8 +354,8 @@ export interface ParallaxBaseProps {
   glareType?: 'band' | 'spot' | 'sheen';
 
   /**
-   * The color of the glare highlight.
-   * @default 'rgba(255, 255, 255, 0.4)'
+   * The color of the glare highlight. Unset, the band uses `'rgba(255, 255, 255, 0.4)'` and the
+   * spot and sheen use white (their strength is `glareMaxOpacity`).
    */
   glareColor?: MantineColor;
 
@@ -364,7 +366,9 @@ export interface ParallaxBaseProps {
   glareMaxOpacity?: number;
 
   /**
-   * The size of the glare as a percentage (0 to 100): the band's width, the spot's radius.
+   * The size of the glare as a percentage (0 to 100): the band's width; the spot's radius at half
+   * strength, as a percentage of the card's shorter side; the sheen's width, about that percentage
+   * of the card's width.
    * @default 30
    */
   glareSize?: number;
@@ -437,6 +441,7 @@ export type ParallaxFactory = PolymorphicFactory<{
 }>;
 
 const DEFAULT_SHADOW_COLOR = 'rgba(0, 0, 0, 0.4)';
+const DEFAULT_BAND_GLARE_COLOR = 'rgba(255, 255, 255, 0.4)';
 const DEFAULT_KEYBOARD_LABEL =
   'Interactive parallax card. Use arrow keys to tilt, Escape to reset.';
 
@@ -484,7 +489,6 @@ export const defaultProps = {
   shadowElevation: 0,
   glareEffect: false,
   glareType: 'band',
-  glareColor: 'rgba(255, 255, 255, 0.4)',
   glareMaxOpacity: 0.4,
   glareSize: 30,
   glareOverlay: true,
@@ -754,10 +758,12 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
 
     if (shadowElevation > 0) {
       // A key shadow below the card, lifted and softened while active, plus an ambient contact
-      // shadow. Under reduced motion with feedback it only softens: it never moves.
-      const keyY = shadowElevation + shadowY + (still ? 0 : 8 * lift);
-      const keyBlur = shadowBlur * 1.2 + 14 * lift;
-      boxShadow = `${round(shadowX)}px ${round(keyY)}px ${round(keyBlur)}px -10px var(--parallax-shadow-color), 0 2px 6px -1px var(--parallax-shadow-ambient)`;
+      // shadow, in multiples of the elevation so that small and large values both hold. Under
+      // reduced motion with feedback it only softens: it never moves.
+      const e = shadowElevation;
+      const keyY = e + shadowY + (still ? 0 : 0.6 * e * lift);
+      const keyBlur = shadowBlur + 0.4 * e + e * lift;
+      boxShadow = `${round(shadowX)}px ${round(keyY)}px ${round(keyBlur)}px ${round(-0.7 * e)}px var(--parallax-shadow-color), 0 ${round(Math.max(1, e / 7))}px ${round(0.45 * e)}px -1px var(--parallax-shadow-ambient)`;
     } else {
       const blur = still && isHovering ? shadowBlur * 1.5 : shadowBlur;
       boxShadow = `${shadowX}px ${shadowY}px ${blur}px ${getThemeColor(shadowColor ?? DEFAULT_SHADOW_COLOR, theme)}`;
@@ -767,6 +773,9 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   const restShadowTransition = shadowEffect
     ? `, box-shadow ${restDuration}ms ${transitionEasing}`
     : '';
+  // The elevated shadow lifts on enter instead of snapping in
+  const elevated = shadowEffect && shadowElevation > 0;
+  const moveShadowTransition = elevated ? `, box-shadow ${moveDuration}ms ${transitionEasing}` : '';
 
   const rotateTransform = (x: number, y: number) =>
     `rotateX(${x}deg) rotateY(${y}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`;
@@ -780,9 +789,9 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         ? `box-shadow ${restDuration}ms ${transitionEasing}`
         : 'none'
       : springEffect
-        ? `background-position ${restDuration}ms ${transitionEasing}${restShadowTransition}`
+        ? `background-position ${restDuration}ms ${transitionEasing}${isHovering && elevated ? moveShadowTransition : restShadowTransition}`
         : isHovering
-          ? `transform ${moveDuration}ms ${transitionEasing}`
+          ? `transform ${moveDuration}ms ${transitionEasing}${moveShadowTransition}`
           : `transform ${restDuration}ms ${transitionEasing}, background-position ${restDuration}ms ${transitionEasing}${restShadowTransition}`,
     transform:
       isHovering && !still
@@ -860,7 +869,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   let glareStyle: CSSProperties = {};
   if (glareEffect) {
     if (glareType === 'band') {
-      const glareGradientColor = getThemeColor(glareColor, theme);
+      const glareGradientColor = getThemeColor(glareColor ?? DEFAULT_BAND_GLARE_COLOR, theme);
       const glareAngle = isHovering
         ? Math.atan2(glarePosition.y - 50, glarePosition.x - 50) * (180 / Math.PI) + 90
         : 225;
