@@ -7,6 +7,7 @@ import {
   type ElementProps,
   type Factory,
 } from '@mantine/core';
+import { clamp } from '@mantine/hooks';
 import React, { useEffect } from 'react';
 import { useParallaxContext } from './ParallaxContext';
 
@@ -77,8 +78,8 @@ export const ParallaxLayer = factory<ParallaxLayerFactory>((_props) => {
     } else {
       // Travel over the edge angle, clamped: independent of threshold
       const edge = ctx.edgeAngle || 1;
-      translateX = Math.max(-1, Math.min(1, ctx.rotation.y / edge)) * depth * shift;
-      translateY = Math.max(-1, Math.min(1, -ctx.rotation.x / edge)) * depth * shift;
+      translateX = clamp(ctx.rotation.y / edge, -1, 1) * depth * shift;
+      translateY = clamp(-ctx.rotation.x / edge, -1, 1) * depth * shift;
     }
   }
 

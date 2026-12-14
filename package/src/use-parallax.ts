@@ -1,4 +1,4 @@
-import { useMediaQuery } from '@mantine/hooks';
+import { clamp, useReducedMotion } from '@mantine/hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** The input that drives the rotation. */
@@ -107,10 +107,8 @@ interface Point {
 
 const REST_POINTER: Point = { x: 50, y: 50 };
 
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-
 /** Light/glare position for a rotation that has no pointer (gyroscope, keyboard). */
-export function pointerFromRotation(rotateX: number, rotateY: number): Point {
+function pointerFromRotation(rotateX: number, rotateY: number): Point {
   return {
     x: clamp(50 + rotateY * 2, 0, 100),
     y: clamp(50 - rotateX * 2, 0, 100),
@@ -146,7 +144,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     onHoverChange,
   } = options;
 
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reducedMotion = useReducedMotion();
   // Reduced motion with feedback: inputs activate the element, nothing moves.
   const still = reducedMotion && reducedMotionFeedback;
   const isDisabled = disabled || (reducedMotion && !reducedMotionFeedback);
@@ -156,6 +154,11 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
   const [isPointerOver, setIsPointerOver] = useState(false);
   const [rotation, setRotation] = useState<Point>({ x: 0, y: 0 });
   const [pointer, setPointer] = useState<Point>(REST_POINTER);
+  // Keeps the previous object when the position did not change, so React can skip the render
+  const updatePointer = useCallback(
+    (next: Point) => setPointer((prev) => (prev.x === next.x && prev.y === next.y ? prev : next)),
+    []
+  );
   const [source, setSource] = useState<ParallaxInputSource | null>(null);
   const sourceRef = useRef<ParallaxInputSource | null>(null);
   // Called on every pointer move: set the state only when the input changes
@@ -293,6 +296,16 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     [isDisabled, setActive, markSource]
   );
 
+  // Reports the pose at rest: the centre with resetOnLeave, otherwise where the card stopped
+  const reportRest = useCallback(() => {
+    const current = rotationRef.current;
+    onRotationChangeRef.current?.({
+      rotateX: resetOnLeave ? 0 : current.x,
+      rotateY: resetOnLeave ? 0 : current.y,
+      isHovering: false,
+    });
+  }, [resetOnLeave]);
+
   const deactivate = useCallback(() => {
     // Cancel a pending frame first, so it cannot tilt the card after the leave
     if (rafRef.current) {
@@ -313,14 +326,9 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
 
     // With spring + resetOnLeave the loop reports the return; otherwise report it now.
     if (wasActive && !(springEffect && resetOnLeave)) {
-      const current = rotationRef.current;
-      onRotationChangeRef.current?.({
-        rotateX: resetOnLeave ? 0 : current.x,
-        rotateY: resetOnLeave ? 0 : current.y,
-        isHovering: false,
-      });
+      reportRest();
     }
-  }, [resetOnLeave, springEffect, startSpringLoop, updateRotation, setActive]);
+  }, [resetOnLeave, springEffect, startSpringLoop, updateRotation, setActive, reportRest]);
 
   /**
    * Maps a pointer position to a rotation on the next frame. `mode` 'element' measures against the
@@ -328,29 +336,29 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
    * measures against half the viewport.
    */
   const scheduleUpdate = useCallback(
-    (clientX: number, clientY: number, rect: DOMRect, mode: 'element' | 'window' | 'viewport') => {
+    (clientX: number, clientY: number, mode: 'element' | 'window' | 'viewport') => {
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
 
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = 0;
-        if (still) {
+        if (still || !node) {
           return;
         }
 
+        // One layout read per frame, however many pointer events arrived since the last one
+        const rect = node.getBoundingClientRect();
         const mouseX = clientX - rect.left;
         const mouseY = clientY - rect.top;
         const sign = invertRotation ? -1 : 1;
-        const edge = threshold / 2;
 
+        // 'window' and 'viewport' keep the ratio within ±0.5, so the rotation stays within the edge
         let ratioX: number;
         let ratioY: number;
         if (mode === 'viewport') {
-          const halfWidth = (typeof window !== 'undefined' ? window.innerWidth : rect.width) / 2;
-          const halfHeight = (typeof window !== 'undefined' ? window.innerHeight : rect.height) / 2;
-          ratioX = clamp((mouseX - rect.width / 2) / halfWidth, -1, 1) / 2;
-          ratioY = clamp((mouseY - rect.height / 2) / halfHeight, -1, 1) / 2;
+          ratioX = clamp((mouseX - rect.width / 2) / (window.innerWidth / 2), -1, 1) / 2;
+          ratioY = clamp((mouseY - rect.height / 2) / (window.innerHeight / 2), -1, 1) / 2;
         } else {
           ratioX = (mouseX - rect.width / 2) / rect.width;
           ratioY = (mouseY - rect.height / 2) / rect.height;
@@ -360,25 +368,19 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
           }
         }
 
-        let rotateY = sign * ratioX * threshold;
-        let rotateX = sign * -ratioY * threshold;
-        if (mode !== 'element') {
-          rotateY = clamp(rotateY, -edge, edge);
-          rotateX = clamp(rotateX, -edge, edge);
-        }
-        rotateY = clampRotation(rotateY);
-        rotateX = clampRotation(rotateX);
-
-        driveTo(rotateX, rotateY);
+        driveTo(
+          clampRotation(sign * -ratioY * threshold),
+          clampRotation(sign * ratioX * threshold)
+        );
 
         const px = (mouseX / rect.width) * 100;
         const py = (mouseY / rect.height) * 100;
-        setPointer(
+        updatePointer(
           mode === 'element' ? { x: px, y: py } : { x: clamp(px, 0, 100), y: clamp(py, 0, 100) }
         );
       });
     },
-    [still, invertRotation, threshold, clampRotation, driveTo]
+    [node, still, invertRotation, threshold, clampRotation, driveTo, updatePointer]
   );
 
   const handleDeviceOrientation = useCallback(
@@ -421,7 +423,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       }
 
       driveTo(rotateX, rotateY);
-      setPointer(pointerFromRotation(rotateX, rotateY));
+      updatePointer(pointerFromRotation(rotateX, rotateY));
     },
     [
       isDisabled,
@@ -481,12 +483,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         if (resetOnLeave) {
           updateRotation({ x: 0, y: 0 });
         }
-        const current = rotationRef.current;
-        onRotationChangeRef.current?.({
-          rotateX: resetOnLeave ? 0 : current.x,
-          rotateY: resetOnLeave ? 0 : current.y,
-          isHovering: false,
-        });
+        reportRest();
       }
       return;
     }
@@ -510,6 +507,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
     resetOnLeave,
     updateRotation,
     setActive,
+    reportRest,
   ]);
 
   const handleKeyDown = useCallback(
@@ -551,7 +549,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       }
       driveTo(newX, newY);
       // Light and glare follow the keys, as they follow the gyroscope
-      setPointer(pointerFromRotation(newX, newY));
+      updatePointer(pointerFromRotation(newX, newY));
     },
     [
       keyboardEnabled,
@@ -598,7 +596,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         return;
       }
       markSource('pointer');
-      scheduleUpdate(e.clientX, e.clientY, node.getBoundingClientRect(), 'element');
+      scheduleUpdate(e.clientX, e.clientY, 'element');
     },
     touchstart: () => {
       if (touchEnabled && !gyroActiveRef.current) {
@@ -611,7 +609,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
       }
       const touch = e.touches[0];
       if (touch) {
-        scheduleUpdate(touch.clientX, touch.clientY, node.getBoundingClientRect(), 'element');
+        scheduleUpdate(touch.clientX, touch.clientY, 'element');
       }
     },
     touchend: () => {
@@ -670,7 +668,7 @@ export function useParallax<T extends HTMLElement = HTMLElement>(
         return;
       }
       markSource('pointer');
-      scheduleUpdate(e.clientX, e.clientY, node.getBoundingClientRect(), mode);
+      scheduleUpdate(e.clientX, e.clientY, mode);
     };
     const onOut = (e: MouseEvent) => {
       // relatedTarget is null when the pointer leaves the window

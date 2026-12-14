@@ -14,8 +14,8 @@ import {
   type PolymorphicFactory,
   type StylesApiProps,
 } from '@mantine/core';
-import { useIsomorphicEffect, useMergedRef } from '@mantine/hooks';
-import React, { useCallback, useMemo, useState } from 'react';
+import { clamp, useIsomorphicEffect, useMergedRef } from '@mantine/hooks';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ParallaxProvider } from './ParallaxContext';
 import {
   ParallaxLayer,
@@ -499,7 +499,6 @@ export const defaultProps = {
 const STILL_GLARE = { x: 32, y: 22 };
 
 const round = (value: number) => Math.round(value * 100) / 100;
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 function toPerspective(value: number | string) {
   if (typeof value === 'string') {
@@ -696,8 +695,19 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   });
 
   // A ref put through attributes must not replace the refs Parallax relies on
-  const wrapperRef = useMergedRef(parallax.ref, (attributes?.wrapper as any)?.ref);
-  const rootRef = useMergedRef(ref, (attributes?.root as any)?.ref);
+  const attributeRef = (selector: 'wrapper' | 'root') =>
+    (attributes?.[selector] as { ref?: React.Ref<HTMLDivElement> } | undefined)?.ref;
+  const wrapperRef = useMergedRef(parallax.ref, attributeRef('wrapper'));
+  const rootRef = useMergedRef(ref, attributeRef('root'));
+
+  // getStyles is a new function on every render: Parallax.Layer reads it through a stable
+  // wrapper, so the context changes only when a value the layers use changes
+  const getStylesRef = useRef(getStyles);
+  getStylesRef.current = getStyles;
+  const getLayerStyles = useCallback<typeof getStyles>(
+    (selector, options) => getStylesRef.current(selector, options),
+    []
+  );
 
   // The first move after activation can use its own, longer duration
   const [entering, setEntering] = useState(false);
@@ -732,11 +742,8 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   // The card and its layers: the enter duration first, the return duration while tracking the
   // pointer outside the card, the move duration otherwise
   const moveDuration =
-    entering && enterTransitionDuration !== undefined
-      ? enterTransitionDuration
-      : trackingOutside
-        ? restDuration
-        : hoverDuration;
+    (entering ? enterTransitionDuration : undefined) ??
+    (trackingOutside ? restDuration : hoverDuration);
 
   const scaled =
     isHovering &&
@@ -749,6 +756,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   const glarePosition = still ? STILL_GLARE : { x: parallax.pointerX, y: parallax.pointerY };
 
   // Shadow
+  const elevated = shadowEffect && shadowElevation > 0;
   let boxShadow: string | undefined;
   if (shadowEffect) {
     const hasShadowRotation = isHovering || rotation.x !== 0 || rotation.y !== 0;
@@ -756,7 +764,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     const shadowY = hasShadowRotation ? rotation.x * shadowOffset : 0;
     const lift = isHovering ? 1 : 0;
 
-    if (shadowElevation > 0) {
+    if (elevated) {
       // A key shadow below the card, lifted and softened while active, plus an ambient contact
       // shadow, in multiples of the elevation so that small and large values both hold. Under
       // reduced motion with feedback it only softens: it never moves.
@@ -774,7 +782,6 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     ? `, box-shadow ${restDuration}ms ${transitionEasing}`
     : '';
   // The elevated shadow lifts on enter instead of snapping in
-  const elevated = shadowEffect && shadowElevation > 0;
   const moveShadowTransition = elevated ? `, box-shadow ${moveDuration}ms ${transitionEasing}` : '';
 
   const rotateTransform = (x: number, y: number) =>
@@ -919,9 +926,10 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
       })
     : children;
 
+  const { rotateX, rotateY } = parallax;
   const contextValue = useMemo(
     () => ({
-      rotation,
+      rotation: { x: rotateX, y: rotateY },
       isHovering,
       perspectiveValue,
       hoverDuration: moveDuration,
@@ -930,14 +938,12 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
       prefersReducedMotion,
       springEffect,
       edgeAngle,
-      getStyles,
+      getStyles: getLayerStyles,
       registerZLayer,
     }),
-    // rotation is rebuilt every render from its two numbers
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      rotation.x,
-      rotation.y,
+      rotateX,
+      rotateY,
       isHovering,
       perspectiveValue,
       moveDuration,
@@ -946,7 +952,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
       prefersReducedMotion,
       springEffect,
       edgeAngle,
-      getStyles,
+      getLayerStyles,
       registerZLayer,
     ]
   );
