@@ -59,7 +59,10 @@ export const ParallaxLayer = factory<ParallaxLayerFactory>((_props) => {
   const { registerZLayer } = ctx;
 
   const lifted = z !== 0;
-  useEffect(() => (lifted ? registerZLayer() : undefined), [lifted, registerZLayer]);
+  useEffect(
+    () => (lifted && registerZLayer ? registerZLayer() : undefined),
+    [lifted, registerZLayer]
+  );
 
   const isActive = ctx.isHovering || ctx.rotation.x !== 0 || ctx.rotation.y !== 0;
   const duration = ctx.isHovering ? ctx.hoverDuration : ctx.restDuration;
@@ -87,16 +90,13 @@ export const ParallaxLayer = factory<ParallaxLayerFactory>((_props) => {
         : `transform ${duration}ms ${ctx.transitionEasing}`,
   };
 
+  // A provider value built by hand (no getStyles) gets the layer without the Styles API
+  const stylesProps = ctx.getStyles
+    ? ctx.getStyles('layer', { className, classNames, styles, style: [layerStyle, style] })
+    : { className, style: [layerStyle, style] };
+
   return (
-    <Box
-      {...ctx.getStyles('layer', {
-        className,
-        classNames,
-        styles,
-        style: [layerStyle, style],
-      })}
-      {...others}
-    >
+    <Box {...stylesProps} {...others}>
       {children}
     </Box>
   );
