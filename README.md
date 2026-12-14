@@ -35,6 +35,24 @@ Beyond hover, Parallax integrates with scroll-driven interactions by feeding val
 >
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-parallax/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
+## Features
+
+- **3D tilt**: the card turns toward the pointer; `threshold` sets the full swing, `maxRotation` clamps it, `perspective` takes px or any CSS value, `hoverScale` zooms while active
+- **Follow the pointer across the page**: `trackWindow`, measured against the card or, with `'viewport'`, against half the viewport
+- **Layers**: `Parallax.Layer` with `depth`, `shift` for a bounded travel and `z` to float above the card
+- **Glare**: `glareType` band, spot or sheen; spot and sheen move on the compositor and restyle through the `glare` selector
+- **Light**: a radial or linear gradient that follows the pointer, redrawn or moved on the compositor with `lightMotion="transform"`, optionally hidden at rest
+- **Dynamic shadow**: a shadow that moves against the rotation, or an elevation shadow with `shadowElevation` that reads in both color schemes
+- **Spring physics**: a damped spring instead of CSS transitions, with `springStiffness` and `springDamping`
+- **Transitions**: separate durations for the return (`transitionDuration`), the moves (`hoverTransitionDuration`) and the first move (`enterTransitionDuration`)
+- **Touch, gyroscope and keyboard**: finger drag with `touchAction` for scrollable grids, device orientation with the iOS permission, arrow keys with a configurable accessible name
+- **Resting pose and skew**: initial rotation, skew and perspective, also driven from scroll
+- **Background parallax**: a background image that shifts as the card tilts
+- **Headless hook**: `useParallax` brings the same input model to your own markup
+- **Live CSS variables**: pointer position, rotation ratios and `data-active` on the card, for CSS that follows the tilt
+- **Styles API**: `wrapper`, `root`, `content`, `light`, `glare` and `layer` selectors, `attributes`, CSS variables and data attributes
+- **Accessibility**: `onHoverChange` from the untilted wrapper, `prefers-reduced-motion` respected, with an opt-in `reducedMotionFeedback` that answers without moving
+
 ## Installation
 
 ```sh
@@ -56,15 +74,17 @@ import '@gfazioli/mantine-parallax/styles.css';
 
 ```tsx
 import { Parallax } from '@gfazioli/mantine-parallax';
+import { Paper, Text, Title } from '@mantine/core';
 
 function Demo() {
-
   return (
-    <Parallax w={560} h={300}>
-        <Title>Parallax</Title>
-        <Text>
-          Amazing contentParallax effect component. Hover to see the effect.
+    <Parallax w={320}>
+      <Paper shadow="md" radius="lg" p="xl" withBorder>
+        <Title order={3}>Parallax</Title>
+        <Text c="dimmed" mt="xs">
+          The card tilts toward the pointer. Hover it to see the effect.
         </Text>
+      </Paper>
     </Parallax>
   );
 }
