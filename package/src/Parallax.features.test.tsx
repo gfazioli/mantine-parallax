@@ -906,6 +906,20 @@ describe('#85 wrapper selector and keys for the light', () => {
     expect(outerBox.style.position).toBe('');
   });
 
+  it('the overlays keep only their stacking inline, so styles can restyle their geometry', () => {
+    const { container } = render(
+      <Parallax lightEffect lightOverlay glareEffect glareOverlay>
+        x
+      </Parallax>
+    );
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    expect(light.style.zIndex).toBe('1');
+    expect(glare.style.zIndex).toBe('2');
+    expect(light.style.position).toBe('');
+    expect(glare.style.position).toBe('');
+  });
+
   it('styles.wrapper overrides the static position', () => {
     const { container } = render(
       <Parallax styles={{ wrapper: { position: 'sticky' } }}>x</Parallax>
