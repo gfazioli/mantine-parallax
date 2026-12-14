@@ -8,36 +8,43 @@ import {
   useProps,
   useStyles,
   type BoxProps,
+  type CSSProperties,
   type MantineColor,
   type MantineRadius,
-  type MantineStyleProp,
   type PolymorphicFactory,
   type StylesApiProps,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsomorphicEffect, useMergedRef } from '@mantine/hooks';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ParallaxProvider } from './ParallaxContext';
-import { ParallaxLayer } from './ParallaxLayer';
+import {
+  ParallaxLayer,
+  type ParallaxLayerFactory,
+  type ParallaxLayerProps,
+  type ParallaxLayerStylesNames,
+} from './ParallaxLayer';
+import { useParallax } from './use-parallax';
 import classes from './Parallax.module.css';
 
-export type ParallaxStylesNames = 'root' | 'content' | 'light' | 'glare';
+export type ParallaxStylesNames = 'wrapper' | 'root' | 'content' | 'light' | 'glare' | 'layer';
 
 /**
  * Props for the Parallax component.
  */
 export interface ParallaxBaseProps {
   /**
-   * The threshold value for triggering the parallax effect.
+   * The full swing of the tilt in degrees: the card turns ±threshold / 2 at its edges
+   * (40 tilts 20° at the edge).
    * @default 40
    */
   threshold?: number;
 
   /**
-   * The perspective value for the parallax effect.
-   * With value >= 10000, the perspective is set to 'none'.
+   * The perspective while the card is active: a number of px (10000 or more turns it off)
+   * or any CSS value, such as `'40rem'`, `'50vw'` or `'var(--card-perspective)'`.
    * @default 1000
    */
-  perspective?: number;
+  perspective?: number | string;
 
   /**
    * If true, enables parallax effect on the background.
@@ -76,7 +83,7 @@ export interface ParallaxBaseProps {
   lightEffect?: boolean;
 
   /**
-   * If true, applies a light effect to the parallax content.
+   * If true, draws the light above the content; if false, behind it.
    * @default false
    */
   lightOverlay?: boolean;
@@ -113,6 +120,14 @@ export interface ParallaxBaseProps {
   lightGradientAngle?: number;
 
   /**
+   * How the light follows the pointer. `'background'` redraws its gradient at the pointer on every
+   * frame; `'transform'` draws it once and moves it on the compositor, so it glides back to the
+   * centre on leave. In `'transform'` the radial keeps one size instead of growing toward the corners.
+   * @default 'background'
+   */
+  lightMotion?: 'background' | 'transform';
+
+  /**
    * The initial rotation X of the parallax component.
    */
   initialRotationX?: number;
@@ -128,11 +143,10 @@ export interface ParallaxBaseProps {
   initialRotationZ?: number;
 
   /**
-   * The initial perspective of the parallax component.
-   * With value >= 10000, the perspective is set to 'none'.
+   * The perspective at rest: a number of px (10000 or more turns it off) or any CSS value.
    * @default 1000
    */
-  initialPerspective?: number;
+  initialPerspective?: number | string;
 
   /**
    * The initial skew X of the parallax component.
@@ -164,16 +178,33 @@ export interface ParallaxBaseProps {
   invertRotation?: boolean;
 
   /**
-   * Clamps the rotation to a maximum degree value.
-   * When set, rotation will not exceed this value in any direction.
+   * Clamps the rotation to a maximum degree value: the card stops turning in the outer part of
+   * its surface, while `threshold` scales the whole swing.
    */
   maxRotation?: number;
+
+  /**
+   * Follows the pointer anywhere on the page, not only over the card. `true` measures the pointer
+   * against the card's size and holds the edge angle beyond it, as Mantine's Tilt does; `'viewport'`
+   * measures it against half the viewport, so the card turns gradually across the page. While
+   * tracking, light and glare follow the pointer, `hoverScale` applies only over the card, and the
+   * card returns to rest when the pointer leaves the window (with `resetOnLeave`).
+   * @default false
+   */
+  trackWindow?: boolean | 'viewport';
 
   /**
    * If true, enables touch interactions on mobile devices.
    * @default true
    */
   touchEnabled?: boolean;
+
+  /**
+   * The `touch-action` of the card while touch is enabled. `'none'` lets a drag in any direction
+   * tilt the card; `'pan-y'` lets a vertical swipe that starts on the card scroll the page.
+   * @default 'none'
+   */
+  touchAction?: React.CSSProperties['touchAction'];
 
   /**
    * If true, enables gyroscope-based rotation on mobile devices using the DeviceOrientation API.
@@ -213,7 +244,8 @@ export interface ParallaxBaseProps {
 
   /**
    * If true, enables keyboard interaction (arrow keys to tilt, Escape to reset).
-   * Adds tabIndex, focus styles, and ARIA attributes for accessibility.
+   * Makes the card's wrapper focusable and adds ARIA attributes; style its focus through the
+   * `wrapper` selector.
    * @default false
    */
   keyboardEnabled?: boolean;
@@ -226,6 +258,18 @@ export interface ParallaxBaseProps {
   keyboardStep?: number;
 
   /**
+   * The accessible name of the focusable wrapper when `keyboardEnabled` is set.
+   * @default 'Interactive parallax card. Use arrow keys to tilt, Escape to reset.'
+   */
+  keyboardLabel?: string;
+
+  /**
+   * The `aria-roledescription` of the focusable wrapper when `keyboardEnabled` is set.
+   * @default 'parallax card'
+   */
+  keyboardRoleDescription?: string;
+
+  /**
    * The scale factor applied when hovering.
    * Set to 1 for no scaling.
    * @default 1
@@ -233,10 +277,24 @@ export interface ParallaxBaseProps {
   hoverScale?: number;
 
   /**
-   * The duration of the transition in milliseconds.
+   * The duration in milliseconds of the return to rest.
    * @default 300
    */
   transitionDuration?: number;
+
+  /**
+   * The duration in milliseconds of the moves while the card is active (card, layers,
+   * `contentParallax` children and glare). `0` follows the pointer with no transition.
+   * Defaults to a third of `transitionDuration`.
+   */
+  hoverTransitionDuration?: number;
+
+  /**
+   * The duration in milliseconds of the first move after the card becomes active, so a pointer
+   * entering near an edge does not snap the card to the edge angle; then the move duration takes
+   * over. No effect with `springEffect`. Try 250.
+   */
+  enterTransitionDuration?: number;
 
   /**
    * The easing function for the transition.
@@ -253,6 +311,7 @@ export interface ParallaxBaseProps {
   /**
    * The color of the dynamic shadow.
    * Supports any Mantine color value (e.g., 'dark.4', 'blue', 'rgba(0,0,0,0.4)').
+   * With `shadowElevation`, the default is a color per color scheme.
    * @default 'rgba(0, 0, 0, 0.4)'
    */
   shadowColor?: MantineColor;
@@ -271,10 +330,26 @@ export interface ParallaxBaseProps {
   shadowOffset?: number;
 
   /**
+   * How high the card floats, in px. With a value, `shadowEffect` draws a shadow below the card,
+   * plus a small ambient shadow, that follows the rotation and deepens while active, with colors
+   * that read in both color schemes. `0` keeps the single shadow around the card.
+   * @default 0
+   */
+  shadowElevation?: number;
+
+  /**
    * If true, enables a glare reflection effect that follows the cursor.
    * @default false
    */
   glareEffect?: boolean;
+
+  /**
+   * The shape of the glare. `'band'` is a band through the centre that turns with the pointer;
+   * `'spot'` is a radial highlight that follows the pointer; `'sheen'` is a narrow highlight at a
+   * fixed angle that slides with the rotation. `'spot'` and `'sheen'` move on the compositor.
+   * @default 'band'
+   */
+  glareType?: 'band' | 'spot' | 'sheen';
 
   /**
    * The color of the glare highlight.
@@ -289,7 +364,7 @@ export interface ParallaxBaseProps {
   glareMaxOpacity?: number;
 
   /**
-   * The size of the glare band as a percentage (0 to 100).
+   * The size of the glare as a percentage (0 to 100): the band's width, the spot's radius.
    * @default 30
    */
   glareSize?: number;
@@ -299,6 +374,13 @@ export interface ParallaxBaseProps {
    * @default true
    */
   glareOverlay?: boolean;
+
+  /**
+   * Under `prefers-reduced-motion: reduce`, lets hover, touch and focus still answer without
+   * moving anything: the glare fades in at a fixed spot and the shadow deepens in place.
+   * @default false
+   */
+  reducedMotionFeedback?: boolean;
 
   /**
    * Border radius of the parallax card.
@@ -313,13 +395,31 @@ export interface ParallaxBaseProps {
   onRotationChange?: (values: { rotateX: number; rotateY: number; isHovering: boolean }) => void;
 
   /**
+   * Called when the card becomes active or inactive: pointer enter and leave on the untilted
+   * wrapper, touch, keyboard focus and blur, the gyroscope, window tracking. Not called on mount.
+   * Prefer it to `onMouseEnter` / `onMouseLeave`, which land on the tilting card.
+   */
+  onHoverChange?: (isHovering: boolean) => void;
+
+  /**
    * The content to be rendered inside the parallax component.
    */
   children?: React.ReactNode;
 }
 
 export type ParallaxCssVariables = {
-  root: '--parallax-radius';
+  root:
+    | '--parallax-radius'
+    | '--parallax-transition-duration'
+    | '--parallax-transition-easing'
+    | '--parallax-glare-color'
+    | '--parallax-glare-opacity'
+    | '--parallax-glare-size'
+    | '--parallax-shadow-color'
+    | '--parallax-shadow-ambient'
+    | '--parallax-light-rest-opacity'
+    | '--parallax-glare-blend-mode';
+  light: '--parallax-light-gradient' | '--parallax-light-dir-x' | '--parallax-light-dir-y';
 };
 
 export interface ParallaxProps
@@ -336,6 +436,10 @@ export type ParallaxFactory = PolymorphicFactory<{
   };
 }>;
 
+const DEFAULT_SHADOW_COLOR = 'rgba(0, 0, 0, 0.4)';
+const DEFAULT_KEYBOARD_LABEL =
+  'Interactive parallax card. Use arrow keys to tilt, Escape to reset.';
+
 export const defaultProps = {
   threshold: 40,
   perspective: 1000,
@@ -350,6 +454,7 @@ export const defaultProps = {
   lightColor: 'rgba(255, 255, 255, .1)',
   lightGradientType: 'radial',
   lightGradientAngle: 0,
+  lightMotion: 'background',
   initialRotationX: 0,
   initialRotationY: 0,
   initialRotationZ: 0,
@@ -358,7 +463,9 @@ export const defaultProps = {
   initialSkewY: 0,
   resetOnLeave: true,
   invertRotation: false,
+  trackWindow: false,
   touchEnabled: true,
+  touchAction: 'none',
   gyroscopeEnabled: false,
   gyroscopeSensitivity: 1,
   springEffect: false,
@@ -366,55 +473,106 @@ export const defaultProps = {
   springDamping: 12,
   keyboardEnabled: false,
   keyboardStep: 5,
+  keyboardLabel: DEFAULT_KEYBOARD_LABEL,
+  keyboardRoleDescription: 'parallax card',
   hoverScale: 1,
   transitionDuration: 300,
   transitionEasing: 'ease-out',
   shadowEffect: false,
-  shadowColor: 'rgba(0, 0, 0, 0.4)',
   shadowBlur: 30,
   shadowOffset: 0.8,
+  shadowElevation: 0,
   glareEffect: false,
+  glareType: 'band',
   glareColor: 'rgba(255, 255, 255, 0.4)',
   glareMaxOpacity: 0.4,
   glareSize: 30,
   glareOverlay: true,
+  reducedMotionFeedback: false,
 } satisfies Partial<ParallaxProps>;
 
-const varsResolver = createVarsResolver<ParallaxFactory>((_, { radius }) => ({
-  root: {
-    '--parallax-radius': radius === undefined ? undefined : getRadius(radius),
-  },
-}));
+/** Where the glare sits while reduced motion holds the pointer still. */
+const STILL_GLARE = { x: 32, y: 22 };
 
-const CHILDREN_CONTAINER_STYLE: React.CSSProperties = {
-  position: 'relative',
-  width: '100%',
-  height: '100%',
-  overflow: 'visible',
-  zIndex: 1,
-};
+const round = (value: number) => Math.round(value * 100) / 100;
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+function toPerspective(value: number | string) {
+  if (typeof value === 'string') {
+    return value;
+  }
+  return value < 10000 ? `${value}px` : 'none';
+}
+
+const varsResolver = createVarsResolver<ParallaxFactory>(
+  (
+    theme,
+    {
+      radius,
+      transitionDuration,
+      transitionEasing,
+      glareColor,
+      glareMaxOpacity,
+      glareSize,
+      shadowColor,
+      lightMotion,
+      lightColor,
+      lightIntensity,
+      lightSize,
+      lightGradientType,
+      lightGradientAngle,
+    }
+  ) => {
+    let lightGradient: string | undefined;
+    let lightDirX: string | undefined;
+    let lightDirY: string | undefined;
+
+    // In 'transform' the gradient is drawn once on a layer twice the card's size, so its stops are
+    // halved: at the centre it matches the gradient 'background' draws.
+    if (lightMotion === 'transform') {
+      const color = getThemeColor(lightColor, theme);
+      const intensity = lightIntensity ?? defaultProps.lightIntensity;
+      const size = lightSize ?? defaultProps.lightSize;
+      if (lightGradientType === 'linear') {
+        const angle = lightGradientAngle ?? 0;
+        const radians = (angle * Math.PI) / 180;
+        lightGradient = `linear-gradient(${angle}deg, rgba(255,255,255,0) ${round(50 - size / 2)}%, ${color} 50%, rgba(255,255,255,0) ${round(50 + size / 2)}%)`;
+        lightDirX = String(round(Math.sin(radians)));
+        lightDirY = String(round(-Math.cos(radians)));
+      } else {
+        lightGradient = `radial-gradient(circle at 50% 50%, ${color} ${round(intensity * 50)}%, rgba(255,255,255,0) ${round(size / 2)}%)`;
+      }
+    }
+
+    return {
+      root: {
+        '--parallax-radius': radius === undefined ? undefined : getRadius(radius),
+        '--parallax-transition-duration':
+          transitionDuration === undefined ? undefined : `${transitionDuration}ms`,
+        '--parallax-transition-easing': transitionEasing,
+        '--parallax-glare-color':
+          glareColor === undefined ? undefined : getThemeColor(glareColor, theme),
+        '--parallax-glare-opacity':
+          glareMaxOpacity === undefined ? undefined : String(glareMaxOpacity),
+        '--parallax-glare-size': glareSize === undefined ? undefined : `${glareSize}%`,
+        '--parallax-shadow-color':
+          shadowColor === undefined ? undefined : getThemeColor(shadowColor, theme),
+        // Set by CSS or by the consumer, never from props
+        '--parallax-shadow-ambient': undefined,
+        '--parallax-light-rest-opacity': undefined,
+        '--parallax-glare-blend-mode': undefined,
+      },
+      light: {
+        '--parallax-light-gradient': lightGradient,
+        '--parallax-light-dir-x': lightDirX,
+        '--parallax-light-dir-y': lightDirY,
+      },
+    };
+  }
+);
 
 export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   const props = useProps('Parallax', defaultProps, _props);
-
-  const rafRef = useRef<number>(0);
-  const isHoveringRef = useRef(false);
-  const rotationRef = useRef({ x: 0, y: 0 });
-  const [isHovering, setIsHovering] = useState(false);
-  const [rotation, setRotation] = useState({ x: 0, y: 0 });
-  const [lightPosition, setLightPosition] = useState({ x: 50, y: 50 });
-
-  // Spring physics refs
-  const springRafRef = useRef<number>(0);
-  const targetRotationRef = useRef({ x: 0, y: 0 });
-  const springVelocityRef = useRef({ x: 0, y: 0 });
-  const springPositionRef = useRef({ x: 0, y: 0 });
-  const lastFrameTimeRef = useRef(0);
-  // Refs for spring params so the running RAF loop always reads current values
-  const springStiffnessRef = useRef(0);
-  const springDampingRef = useRef(0);
-
-  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const theme = useMantineTheme();
 
   const {
@@ -432,6 +590,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     lightColor,
     lightGradientType,
     lightGradientAngle,
+    lightMotion,
     initialRotationX,
     initialRotationY,
     initialRotationZ,
@@ -442,7 +601,9 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     resetOnLeave,
     invertRotation,
     maxRotation,
+    trackWindow,
     touchEnabled,
+    touchAction,
     gyroscopeEnabled,
     gyroscopeSensitivity,
     springEffect,
@@ -450,48 +611,71 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     springDamping,
     keyboardEnabled,
     keyboardStep,
+    keyboardLabel,
+    keyboardRoleDescription,
     hoverScale,
     transitionDuration,
+    hoverTransitionDuration,
+    enterTransitionDuration,
     transitionEasing,
     shadowEffect,
     shadowColor,
     shadowBlur,
     shadowOffset,
+    shadowElevation,
     glareEffect,
+    glareType,
     glareColor,
     glareMaxOpacity,
     glareSize,
     glareOverlay,
+    reducedMotionFeedback,
     radius,
     onRotationChange,
+    onHoverChange,
     w,
     h,
+    mod,
+    ref,
 
     classNames,
     style,
     styles,
     unstyled,
     vars,
+    attributes,
     children,
     className,
 
     ...others
   } = props;
 
-  const isDisabled = disabled || prefersReducedMotion;
+  const parallax = useParallax<HTMLDivElement>({
+    threshold,
+    maxRotation,
+    invertRotation,
+    resetOnLeave,
+    disabled,
+    touchEnabled,
+    gyroscopeEnabled,
+    gyroscopeSensitivity,
+    keyboardEnabled,
+    keyboardStep,
+    springEffect,
+    springStiffness,
+    springDamping,
+    trackWindow,
+    reducedMotionFeedback,
+    onRotationChange,
+    onHoverChange,
+  });
 
-  // Ref for onRotationChange to avoid callback cascade
-  const onRotationChangeRef = useRef(onRotationChange);
-  onRotationChangeRef.current = onRotationChange;
-
-  // Sync spring param refs so the running RAF loop always reads current values
-  springStiffnessRef.current = springStiffness;
-  springDampingRef.current = springDamping;
-
-  const updateRotation = useCallback((newRotation: { x: number; y: number }) => {
-    rotationRef.current = newRotation;
-    setRotation(newRotation);
-  }, []);
+  const prefersReducedMotion = parallax.reducedMotion;
+  const isDisabled = disabled || (prefersReducedMotion && !reducedMotionFeedback);
+  // Reduced motion with feedback: the card answers, nothing moves
+  const still = prefersReducedMotion && reducedMotionFeedback;
+  const isHovering = parallax.isActive;
+  const rotation = { x: parallax.rotateX, y: parallax.rotateY };
 
   const getStyles = useStyles<ParallaxFactory>({
     name: 'Parallax',
@@ -502,573 +686,209 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     classNames,
     styles,
     unstyled,
+    attributes,
     vars,
     varsResolver,
   });
 
-  const clampRotation = useCallback(
-    (value: number) => {
-      if (maxRotation === undefined) {
-        return value;
-      }
-      return Math.max(-maxRotation, Math.min(maxRotation, value));
-    },
-    [maxRotation]
-  );
+  // A ref put through attributes must not replace the refs Parallax relies on
+  const wrapperRef = useMergedRef(parallax.ref, (attributes?.wrapper as any)?.ref);
+  const rootRef = useMergedRef(ref, (attributes?.root as any)?.ref);
 
-  // Spring animation loop
-  const springStep = useCallback(
-    (timestamp: number) => {
-      if (!lastFrameTimeRef.current) {
-        lastFrameTimeRef.current = timestamp;
-        springRafRef.current = requestAnimationFrame(springStep);
-        return;
-      }
-
-      const dt = Math.min((timestamp - lastFrameTimeRef.current) / 1000, 0.064); // cap at ~15fps min
-      lastFrameTimeRef.current = timestamp;
-
-      const pos = springPositionRef.current;
-      const vel = springVelocityRef.current;
-      const target = targetRotationRef.current;
-
-      // Damped harmonic oscillator — read from refs to avoid stale closure
-      const stiffness = springStiffnessRef.current;
-      const damping = springDampingRef.current;
-      const ax = -stiffness * (pos.x - target.x) - damping * vel.x;
-      const ay = -stiffness * (pos.y - target.y) - damping * vel.y;
-
-      vel.x += ax * dt;
-      vel.y += ay * dt;
-      pos.x += vel.x * dt;
-      pos.y += vel.y * dt;
-
-      // Check if settled (velocity and distance both near zero)
-      const distX = Math.abs(pos.x - target.x);
-      const distY = Math.abs(pos.y - target.y);
-      const speedX = Math.abs(vel.x);
-      const speedY = Math.abs(vel.y);
-      const settled = distX < 0.01 && distY < 0.01 && speedX < 0.01 && speedY < 0.01;
-
-      if (settled) {
-        pos.x = target.x;
-        pos.y = target.y;
-        vel.x = 0;
-        vel.y = 0;
-        springRafRef.current = 0;
-        updateRotation({ x: target.x, y: target.y });
-        onRotationChangeRef.current?.({
-          rotateX: target.x,
-          rotateY: target.y,
-          isHovering: isHoveringRef.current,
-        });
-        return;
-      }
-
-      updateRotation({ x: pos.x, y: pos.y });
-      onRotationChangeRef.current?.({
-        rotateX: pos.x,
-        rotateY: pos.y,
-        isHovering: isHoveringRef.current,
-      });
-      springRafRef.current = requestAnimationFrame(springStep);
-    },
-    [updateRotation]
-  );
-
-  const startSpringLoop = useCallback(() => {
-    if (springRafRef.current) {
-      return; // already running
-    }
-    lastFrameTimeRef.current = 0;
-    springRafRef.current = requestAnimationFrame(springStep);
-  }, [springStep]);
-
-  const scheduleUpdate = useCallback(
-    (clientX: number, clientY: number, rect: DOMRect) => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-
-      const mouseX = clientX - rect.left;
-      const mouseY = clientY - rect.top;
-
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = 0;
-
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        const sign = invertRotation ? -1 : 1;
-        const rotateY = clampRotation(sign * ((mouseX - centerX) / rect.width) * threshold);
-        const rotateX = clampRotation(sign * -((mouseY - centerY) / rect.height) * threshold);
-
-        if (springEffect) {
-          targetRotationRef.current = { x: rotateX, y: rotateY };
-          startSpringLoop();
-        } else {
-          updateRotation({ x: rotateX, y: rotateY });
-          onRotationChangeRef.current?.({ rotateX, rotateY, isHovering: true });
-        }
-
-        if (lightEffect || glareEffect) {
-          setLightPosition({
-            x: (mouseX / rect.width) * 100,
-            y: (mouseY / rect.height) * 100,
-          });
-        }
-      });
-    },
-    [
-      threshold,
-      lightEffect,
-      glareEffect,
-      invertRotation,
-      clampRotation,
-      springEffect,
-      startSpringLoop,
-      updateRotation,
-    ]
-  );
-
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      if (!isHoveringRef.current) {
-        return;
-      }
-      scheduleUpdate(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
-    },
-    [scheduleUpdate]
-  );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent<HTMLElement>) => {
-      if (!isHoveringRef.current || !touchEnabled || gyroActiveRef.current) {
-        return;
-      }
-      const touch = e.touches[0];
-      if (touch) {
-        scheduleUpdate(touch.clientX, touch.clientY, e.currentTarget.getBoundingClientRect());
-      }
-    },
-    [scheduleUpdate, touchEnabled]
-  );
-
-  const activate = useCallback(() => {
-    if (!isDisabled) {
-      isHoveringRef.current = true;
-      setIsHovering(true);
-    }
-  }, [isDisabled]);
-
-  const deactivate = useCallback(() => {
-    // Cancel pending RAF first to prevent race condition
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
-
-    const wasHovering = isHoveringRef.current;
-    isHoveringRef.current = false;
-    setIsHovering(false);
-    setLightPosition({ x: 50, y: 50 });
-
-    if (springEffect && resetOnLeave) {
-      // Let spring animate back to zero
-      targetRotationRef.current = { x: 0, y: 0 };
-      startSpringLoop();
-    } else if (resetOnLeave) {
-      updateRotation({ x: 0, y: 0 });
-    }
-
-    // Notify consumers of deactivation.
-    // When spring + resetOnLeave, the spring loop will fire callbacks during the return animation.
-    // In all other cases, fire immediately with current (or reset) rotation values.
-    if (wasHovering && !(springEffect && resetOnLeave)) {
-      const current = rotationRef.current;
-      const values = resetOnLeave
-        ? { rotateX: 0, rotateY: 0 }
-        : { rotateX: current.x, rotateY: current.y };
-      onRotationChangeRef.current?.({ ...values, isHovering: false });
-    }
-  }, [resetOnLeave, springEffect, startSpringLoop, updateRotation]);
-
-  const handleTouchStart = useCallback(() => {
-    if (touchEnabled && !gyroActiveRef.current) {
-      activate();
-    }
-  }, [touchEnabled, activate]);
-
-  const handleTouchEnd = useCallback(() => {
-    if (touchEnabled && !gyroActiveRef.current) {
-      deactivate();
-    }
-  }, [touchEnabled, deactivate]);
-
-  // Gyroscope support
-  const gyroBaselineRef = useRef<{ beta: number; gamma: number } | null>(null);
-  const gyroPermissionRef = useRef<'pending' | 'requesting' | 'granted' | 'denied'>('pending');
-  const gyroActiveRef = useRef(false);
-
-  const handleDeviceOrientation = useCallback(
-    (e: DeviceOrientationEvent) => {
-      if (isDisabled || !gyroscopeEnabled) {
-        return;
-      }
-
-      const beta = e.beta ?? 0; // front-back tilt (-180 to 180)
-      const gamma = e.gamma ?? 0; // left-right tilt (-90 to 90)
-
-      // Set baseline on first reading
-      if (!gyroBaselineRef.current) {
-        gyroBaselineRef.current = { beta, gamma };
-      }
-
-      const sign = invertRotation ? -1 : 1;
-      const deltaBeta = beta - gyroBaselineRef.current.beta;
-      const deltaGamma = gamma - gyroBaselineRef.current.gamma;
-
-      const rotateX = clampRotation(sign * deltaBeta * gyroscopeSensitivity);
-      const rotateY = clampRotation(sign * deltaGamma * gyroscopeSensitivity);
-
-      if (!gyroActiveRef.current) {
-        gyroActiveRef.current = true;
-        isHoveringRef.current = true;
-        setIsHovering(true);
-      }
-
-      if (springEffect) {
-        targetRotationRef.current = { x: rotateX, y: rotateY };
-        startSpringLoop();
-      } else {
-        updateRotation({ x: rotateX, y: rotateY });
-        onRotationChangeRef.current?.({ rotateX, rotateY, isHovering: true });
-      }
-
-      if (lightEffect || glareEffect) {
-        // Map rotation to light position (0-100 range)
-        const lightX = Math.max(0, Math.min(100, 50 + rotateY * 2));
-        const lightY = Math.max(0, Math.min(100, 50 - rotateX * 2));
-        setLightPosition({ x: lightX, y: lightY });
-      }
-    },
-    [
-      isDisabled,
-      gyroscopeEnabled,
-      gyroscopeSensitivity,
-      invertRotation,
-      clampRotation,
-      lightEffect,
-      glareEffect,
-      springEffect,
-      startSpringLoop,
-      updateRotation,
-    ]
-  );
-
-  const hasDeviceOrientation = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
-
-  const requestGyroscopePermission = useCallback(async () => {
-    if (
-      !hasDeviceOrientation ||
-      !gyroscopeEnabled ||
-      isDisabled ||
-      gyroPermissionRef.current === 'granted' ||
-      gyroPermissionRef.current === 'requesting'
-    ) {
+  // The first move after activation can use its own, longer duration
+  const [entering, setEntering] = useState(false);
+  const enterEnabled =
+    enterTransitionDuration !== undefined && !springEffect && !prefersReducedMotion;
+  useIsomorphicEffect(() => {
+    if (!isHovering || !enterEnabled) {
+      setEntering(false);
       return;
     }
+    setEntering(true);
+    const timeout = window.setTimeout(() => setEntering(false), enterTransitionDuration);
+    return () => window.clearTimeout(timeout);
+    // Restart only on activation, not when the duration changes mid-hover
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHovering, enterEnabled]);
 
-    gyroPermissionRef.current = 'requesting';
-
-    // iOS 13+ requires explicit permission request
-    const DeviceOrientationEventTyped = DeviceOrientationEvent as unknown as {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    };
-
-    if (typeof DeviceOrientationEventTyped.requestPermission === 'function') {
-      try {
-        const permission = await DeviceOrientationEventTyped.requestPermission();
-        gyroPermissionRef.current = permission;
-      } catch {
-        gyroPermissionRef.current = 'denied';
-      }
-    } else {
-      // Non-iOS or older browsers — no permission needed
-      gyroPermissionRef.current = 'granted';
-    }
-
-    if (gyroPermissionRef.current === 'granted') {
-      gyroBaselineRef.current = null;
-      window.addEventListener('deviceorientation', handleDeviceOrientation);
-    }
-  }, [hasDeviceOrientation, gyroscopeEnabled, isDisabled, handleDeviceOrientation]);
-
-  useEffect(() => {
-    if (!hasDeviceOrientation || !gyroscopeEnabled || isDisabled) {
-      // Cleanup if disabled or unavailable
-      if (hasDeviceOrientation) {
-        window.removeEventListener('deviceorientation', handleDeviceOrientation);
-      }
-      if (gyroActiveRef.current) {
-        gyroActiveRef.current = false;
-        gyroBaselineRef.current = null;
-        isHoveringRef.current = false;
-        setIsHovering(false);
-        if (resetOnLeave) {
-          updateRotation({ x: 0, y: 0 });
-        }
-        const current = rotationRef.current;
-        onRotationChangeRef.current?.({
-          rotateX: resetOnLeave ? 0 : current.x,
-          rotateY: resetOnLeave ? 0 : current.y,
-          isHovering: false,
-        });
-      }
-      return;
-    }
-
-    // On non-iOS browsers, start listening immediately
-    // On iOS, re-add listener if permission was already granted (e.g. after prop change)
-    const DeviceOrientationEventTyped = DeviceOrientationEvent as unknown as {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    };
-
-    if (typeof DeviceOrientationEventTyped.requestPermission !== 'function') {
-      gyroPermissionRef.current = 'granted';
-      window.addEventListener('deviceorientation', handleDeviceOrientation);
-    } else if (gyroPermissionRef.current === 'granted') {
-      // iOS: permission already granted, re-attach listener with updated callback
-      window.addEventListener('deviceorientation', handleDeviceOrientation);
-    }
-
-    return () => {
-      window.removeEventListener('deviceorientation', handleDeviceOrientation);
-    };
-  }, [hasDeviceOrientation, gyroscopeEnabled, isDisabled, handleDeviceOrientation, resetOnLeave]);
-
-  // Request gyroscope permission on first user interaction (needed for iOS 13+)
-  const handleClick = useCallback(() => {
-    if (gyroscopeEnabled && gyroPermissionRef.current === 'pending') {
-      requestGyroscopePermission();
-    }
-  }, [gyroscopeEnabled, requestGyroscopePermission]);
-
-  // Keyboard interaction
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>) => {
-      if (!keyboardEnabled || isDisabled) {
-        return;
-      }
-
-      const sign = invertRotation ? -1 : 1;
-      const current = rotationRef.current;
-      let newX = current.x;
-      let newY = current.y;
-
-      switch (e.key) {
-        case 'ArrowUp':
-          e.preventDefault();
-          newX = clampRotation(current.x + sign * keyboardStep);
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          newX = clampRotation(current.x - sign * keyboardStep);
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          newY = clampRotation(current.y - sign * keyboardStep);
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          newY = clampRotation(current.y + sign * keyboardStep);
-          break;
-        case 'Escape':
-          e.preventDefault();
-          newX = 0;
-          newY = 0;
-          break;
-        default:
-          return;
-      }
-
-      if (!isHoveringRef.current) {
-        isHoveringRef.current = true;
-        setIsHovering(true);
-      }
-
-      if (springEffect) {
-        targetRotationRef.current = { x: newX, y: newY };
-        startSpringLoop();
-      } else {
-        updateRotation({ x: newX, y: newY });
-        onRotationChangeRef.current?.({ rotateX: newX, rotateY: newY, isHovering: true });
-      }
-    },
-    [
-      keyboardEnabled,
-      isDisabled,
-      invertRotation,
-      keyboardStep,
-      clampRotation,
-      springEffect,
-      startSpringLoop,
-      updateRotation,
-    ]
-  );
-
-  const handleFocus = useCallback(() => {
-    if (keyboardEnabled && !isDisabled) {
-      isHoveringRef.current = true;
-      setIsHovering(true);
-    }
-  }, [keyboardEnabled, isDisabled]);
-
-  const handleBlur = useCallback(() => {
-    if (keyboardEnabled) {
-      deactivate();
-    }
-  }, [keyboardEnabled, deactivate]);
-
-  // Deactivate if disabled changes mid-hover
-  useEffect(() => {
-    if (isDisabled && isHoveringRef.current) {
-      deactivate();
-    }
-  }, [isDisabled, deactivate]);
-
-  // Sync spring state when springEffect is toggled
-  useEffect(() => {
-    if (springEffect) {
-      // Sync spring position to current rotation so it doesn't jump from {0,0}
-      springPositionRef.current = rotationRef.current;
-      springVelocityRef.current = { x: 0, y: 0 };
-    } else if (springRafRef.current) {
-      cancelAnimationFrame(springRafRef.current);
-      springRafRef.current = 0;
-      springVelocityRef.current = { x: 0, y: 0 };
-      springPositionRef.current = rotationRef.current;
-    }
-  }, [springEffect]);
-
-  // Reset spring velocity when physics parameters change to avoid residual momentum
-  useEffect(() => {
-    springVelocityRef.current = { x: 0, y: 0 };
-  }, [springStiffness, springDamping]);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-      if (springRafRef.current) {
-        cancelAnimationFrame(springRafRef.current);
-      }
-    };
+  // Layers with z need preserve-3d on the content wrapper, only while one is mounted
+  const [zLayers, setZLayers] = useState(0);
+  const registerZLayer = useCallback(() => {
+    setZLayers((count) => count + 1);
+    return () => setZLayers((count) => count - 1);
   }, []);
 
-  const initialPerspectiveValue = initialPerspective < 10000 ? `${initialPerspective}px` : 'none';
-  const perspectiveValue = perspective < 10000 ? `${perspective}px` : 'none';
+  const initialPerspectiveValue = toPerspective(initialPerspective);
+  const perspectiveValue = toPerspective(perspective);
 
-  const hoverDuration = Math.round(transitionDuration / 3);
   const restDuration = transitionDuration;
+  const hoverDuration = hoverTransitionDuration ?? Math.round(transitionDuration / 3);
+  const trackingOutside =
+    !!trackWindow && isHovering && parallax.source === 'pointer' && !parallax.isPointerOver;
+  // The card and its layers: the enter duration first, the return duration while tracking the
+  // pointer outside the card, the move duration otherwise
+  const moveDuration =
+    entering && enterTransitionDuration !== undefined
+      ? enterTransitionDuration
+      : trackingOutside
+        ? restDuration
+        : hoverDuration;
 
-  const scaleValue = isHovering && hoverScale !== 1 ? ` scale(${hoverScale})` : '';
+  const scaled =
+    isHovering &&
+    !still &&
+    hoverScale !== 1 &&
+    (!trackWindow || parallax.source !== 'pointer' || parallax.isPointerOver);
+  const scaleValue = scaled ? ` scale(${hoverScale})` : '';
 
-  const hasShadowRotation = isHovering || rotation.x !== 0 || rotation.y !== 0;
-  const shadowX = hasShadowRotation ? -rotation.y * shadowOffset : 0;
-  const shadowY = hasShadowRotation ? rotation.x * shadowOffset : 0;
+  const edgeAngle = threshold / 2;
+  const glarePosition = still ? STILL_GLARE : { x: parallax.pointerX, y: parallax.pointerY };
+
+  // Shadow
+  let boxShadow: string | undefined;
+  if (shadowEffect) {
+    const hasShadowRotation = isHovering || rotation.x !== 0 || rotation.y !== 0;
+    const shadowX = hasShadowRotation ? -rotation.y * shadowOffset : 0;
+    const shadowY = hasShadowRotation ? rotation.x * shadowOffset : 0;
+    const lift = isHovering ? 1 : 0;
+
+    if (shadowElevation > 0) {
+      // A key shadow below the card, lifted and softened while active, plus an ambient contact
+      // shadow. Under reduced motion with feedback it only softens: it never moves.
+      const keyY = shadowElevation + shadowY + (still ? 0 : 8 * lift);
+      const keyBlur = shadowBlur * 1.2 + 14 * lift;
+      boxShadow = `${round(shadowX)}px ${round(keyY)}px ${round(keyBlur)}px -10px var(--parallax-shadow-color), 0 2px 6px -1px var(--parallax-shadow-ambient)`;
+    } else {
+      const blur = still && isHovering ? shadowBlur * 1.5 : shadowBlur;
+      boxShadow = `${shadowX}px ${shadowY}px ${blur}px ${getThemeColor(shadowColor ?? DEFAULT_SHADOW_COLOR, theme)}`;
+    }
+  }
 
   const restShadowTransition = shadowEffect
     ? `, box-shadow ${restDuration}ms ${transitionEasing}`
     : '';
 
-  // When spring is active, JS drives the transform — only keep non-transform CSS transitions
-  const springBgTransition = springEffect
-    ? `background-position ${restDuration}ms ${transitionEasing}${restShadowTransition}`
-    : '';
+  const rotateTransform = (x: number, y: number) =>
+    `rotateX(${x}deg) rotateY(${y}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`;
 
-  const cardStyle: MantineStyleProp = {
+  const cardStyle: CSSProperties = {
     // box-shadow is NOT GPU-accelerated — transitioning it during hover causes repaint lag.
     // During hover, rotation updates at 60fps via RAF so the shadow is already smooth.
     // We only transition box-shadow on rest (mouse leave) for a smooth return to zero.
     transition: prefersReducedMotion
-      ? 'none'
+      ? still && shadowEffect
+        ? `box-shadow ${restDuration}ms ${transitionEasing}`
+        : 'none'
       : springEffect
-        ? springBgTransition
+        ? `background-position ${restDuration}ms ${transitionEasing}${restShadowTransition}`
         : isHovering
-          ? `transform ${hoverDuration}ms ${transitionEasing}`
+          ? `transform ${moveDuration}ms ${transitionEasing}`
           : `transform ${restDuration}ms ${transitionEasing}, background-position ${restDuration}ms ${transitionEasing}${restShadowTransition}`,
-    transform: isHovering
-      ? `perspective(${perspectiveValue}) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)${scaleValue}`
-      : !resetOnLeave && (rotation.x !== 0 || rotation.y !== 0)
-        ? `perspective(${perspectiveValue}) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`
-        : `perspective(${initialPerspectiveValue}) rotateX(${initialRotationX}deg) rotateY(${initialRotationY}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`,
-    boxShadow: shadowEffect
-      ? `${shadowX}px ${shadowY}px ${shadowBlur}px ${getThemeColor(shadowColor, theme)}`
-      : undefined,
-    backgroundImage: backgroundImage ? `url(${backgroundImage})` : undefined,
-    backgroundPosition: backgroundImage
-      ? isHovering && backgroundParallax
+    transform:
+      isHovering && !still
+        ? `perspective(${perspectiveValue}) ${rotateTransform(rotation.x, rotation.y)}${scaleValue}`
+        : !resetOnLeave && (rotation.x !== 0 || rotation.y !== 0)
+          ? `perspective(${perspectiveValue}) ${rotateTransform(rotation.x, rotation.y)}`
+          : `perspective(${initialPerspectiveValue}) rotateX(${initialRotationX}deg) rotateY(${initialRotationY}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`,
+    transformStyle: 'preserve-3d',
+    overflow: 'visible',
+    // Live values for CSS: pointer position over the card (0 to 100) and rotation over the edge
+    // angle (-1 to 1, x follows rotateY and y follows -rotateX, so both point toward the pointer)
+    '--parallax-pointer-x': String(round(parallax.pointerX)),
+    '--parallax-pointer-y': String(round(parallax.pointerY)),
+    '--parallax-ratio-x': String(round(clamp(rotation.y / edgeAngle, -1, 1))),
+    '--parallax-ratio-y': String(round(clamp(-rotation.x / edgeAngle, -1, 1))),
+    '--parallax-move-duration': `${moveDuration}ms`,
+  };
+
+  // Only the keys an effect needs: an undefined key would override the consumer's style,
+  // styles.root and theme styles, which Mantine merges before this object
+  if (boxShadow !== undefined) {
+    cardStyle.boxShadow = boxShadow;
+  }
+  if (backgroundImage) {
+    cardStyle.backgroundImage = `url(${backgroundImage})`;
+    cardStyle.backgroundPosition =
+      isHovering && backgroundParallax
         ? `${50 + rotation.y * backgroundParallaxThreshold}% ${50 - rotation.x * backgroundParallaxThreshold}%`
         : backgroundParallax
           ? `${50 + initialRotationY * backgroundParallaxThreshold}% ${50 - initialRotationX * backgroundParallaxThreshold}%`
-          : 'center center'
-      : undefined,
-    transformStyle: 'preserve-3d',
-    overflow: 'visible',
-  };
+          : 'center center';
+  }
 
-  const lightGradientColor = getThemeColor(lightColor, theme);
-  const lightPercentageStart = lightPosition.x - lightSize;
+  const overlayStyle = (zIndex: number): CSSProperties => ({
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    pointerEvents: 'none',
+    zIndex,
+    borderRadius: 'inherit',
+  });
 
-  const gradients = {
-    radial: `radial-gradient(circle at ${lightPosition.x}% ${lightPosition.y}%, ${lightGradientColor} ${lightIntensity * 100}%, rgba(255,255,255,0) ${lightSize}%)`,
+  // Light
+  let lightStyle: CSSProperties = {};
+  if (lightEffect) {
+    const lightTransition = prefersReducedMotion
+      ? still
+        ? `opacity ${restDuration}ms ${transitionEasing}`
+        : 'none'
+      : undefined;
 
-    linear: `linear-gradient(${lightGradientAngle}deg, rgba(255,255,255,0) ${lightPercentageStart}%, ${lightGradientColor} ${lightPosition.x}%, rgba(255,255,255,0) ${lightPosition.x + lightSize}%)`,
-  };
+    if (lightMotion === 'transform') {
+      lightStyle = { ...overlayStyle(lightOverlay ? 1 : -1), transition: lightTransition };
+    } else {
+      const lightGradientColor = getThemeColor(lightColor, theme);
+      const pointerX = parallax.pointerX;
+      const pointerY = parallax.pointerY;
+      const gradient =
+        lightGradientType === 'linear'
+          ? `linear-gradient(${lightGradientAngle}deg, rgba(255,255,255,0) ${pointerX - lightSize}%, ${lightGradientColor} ${pointerX}%, rgba(255,255,255,0) ${pointerX + lightSize}%)`
+          : `radial-gradient(circle at ${pointerX}% ${pointerY}%, ${lightGradientColor} ${lightIntensity * 100}%, rgba(255,255,255,0) ${lightSize}%)`;
+      lightStyle = {
+        ...overlayStyle(lightOverlay ? 1 : -1),
+        background: gradient,
+        transition:
+          lightTransition ??
+          `background ${restDuration}ms ${transitionEasing}, opacity ${restDuration}ms ${transitionEasing}`,
+      };
+    }
+  }
 
-  const lightStyle: React.CSSProperties = lightEffect
-    ? {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        pointerEvents: 'none',
-        zIndex: lightOverlay ? 1 : -1,
-        background: gradients[lightGradientType],
-        transition: prefersReducedMotion
-          ? 'none'
-          : `background ${restDuration}ms ${transitionEasing}`,
-        borderRadius: 'inherit',
-      }
-    : {};
-
-  const glareGradientColor = getThemeColor(glareColor, theme);
-  const glareAngle = isHovering
-    ? Math.atan2(lightPosition.y - 50, lightPosition.x - 50) * (180 / Math.PI) + 90
-    : 225;
-  const glareOpacity = isHovering ? glareMaxOpacity : 0;
-
-  const glareStyle: React.CSSProperties = glareEffect
-    ? {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        pointerEvents: 'none',
-        zIndex: glareOverlay ? 2 : -1,
+  // Glare
+  let glareStyle: CSSProperties = {};
+  if (glareEffect) {
+    if (glareType === 'band') {
+      const glareGradientColor = getThemeColor(glareColor, theme);
+      const glareAngle = isHovering
+        ? Math.atan2(glarePosition.y - 50, glarePosition.x - 50) * (180 / Math.PI) + 90
+        : 225;
+      glareStyle = {
+        ...overlayStyle(glareOverlay ? 2 : -1),
         background: `linear-gradient(${glareAngle}deg, rgba(255,255,255,0) 0%, ${glareGradientColor} ${50 - glareSize / 2}%, ${glareGradientColor} ${50 + glareSize / 2}%, rgba(255,255,255,0) 100%)`,
-        opacity: glareOpacity,
+        opacity: isHovering ? glareMaxOpacity : 0,
         transition: prefersReducedMotion
-          ? 'none'
+          ? still
+            ? `opacity ${restDuration}ms ${transitionEasing}`
+            : 'none'
           : `opacity ${restDuration}ms ${transitionEasing}, background ${hoverDuration}ms ${transitionEasing}`,
-        borderRadius: 'inherit',
+      };
+    } else {
+      glareStyle = overlayStyle(glareOverlay ? 2 : -1);
+      if (still) {
+        // A fixed position for the spot and sheen, which read the live values
+        Object.assign(glareStyle, {
+          '--parallax-pointer-x': String(STILL_GLARE.x),
+          '--parallax-pointer-y': String(STILL_GLARE.y),
+          '--parallax-ratio-x': String(round((STILL_GLARE.x - 50) / 50)),
+          '--parallax-ratio-y': String(round((STILL_GLARE.y - 50) / 50)),
+        });
       }
-    : {};
+    }
+  }
 
-  const childrenWithParallax = contentParallax
+  const contentChildren = contentParallax
     ? React.Children.map(children, (child, index) => {
         if (React.isValidElement(child)) {
           return React.cloneElement(child as React.ReactElement<any>, {
@@ -1082,7 +902,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
               transition:
                 prefersReducedMotion || springEffect
                   ? 'none'
-                  : `transform ${hoverDuration}ms ${transitionEasing}`,
+                  : `transform ${moveDuration}ms ${transitionEasing}`,
             },
           });
         }
@@ -1095,21 +915,30 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
       rotation,
       isHovering,
       perspectiveValue,
-      hoverDuration,
+      hoverDuration: moveDuration,
       restDuration,
       transitionEasing,
       prefersReducedMotion,
       springEffect,
+      edgeAngle,
+      getStyles,
+      registerZLayer,
     }),
+    // rotation is rebuilt every render from its two numbers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      rotation,
+      rotation.x,
+      rotation.y,
       isHovering,
       perspectiveValue,
-      hoverDuration,
+      moveDuration,
       restDuration,
       transitionEasing,
       prefersReducedMotion,
       springEffect,
+      edgeAngle,
+      getStyles,
+      registerZLayer,
     ]
   );
 
@@ -1120,36 +949,52 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         h={h}
         tabIndex={keyboardEnabled ? 0 : undefined}
         role={keyboardEnabled ? 'group' : undefined}
-        aria-roledescription={keyboardEnabled ? 'parallax card' : undefined}
-        aria-label={
-          keyboardEnabled
-            ? 'Interactive parallax card. Use arrow keys to tilt, Escape to reset.'
-            : undefined
-        }
-        onClick={handleClick}
-        onMouseEnter={activate}
-        onMouseLeave={deactivate}
-        onMouseMove={handleMouseMove}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        onKeyDown={handleKeyDown}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        style={{
-          position: 'relative',
-          overflow: 'visible',
-          touchAction: touchEnabled && !isDisabled ? 'none' : undefined,
-          outline: keyboardEnabled ? undefined : 'none',
-        }}
+        aria-roledescription={keyboardEnabled ? keyboardRoleDescription : undefined}
+        aria-label={keyboardEnabled ? keyboardLabel : undefined}
+        {...getStyles('wrapper', {
+          style: {
+            position: 'relative',
+            overflow: 'visible',
+            touchAction: touchEnabled && !isDisabled ? touchAction : undefined,
+            outline: keyboardEnabled ? undefined : 'none',
+          },
+        })}
+        ref={wrapperRef}
       >
-        <Box h={h ? '100%' : undefined} {...others} {...getStyles('root', { style: cardStyle })}>
-          <div {...getStyles('content', { style: CHILDREN_CONTAINER_STYLE })}>
-            {childrenWithParallax}
+        <Box
+          h={h ? '100%' : undefined}
+          {...others}
+          {...getStyles('root', { style: cardStyle })}
+          ref={rootRef}
+          mod={[
+            {
+              active: isHovering,
+              light: lightEffect,
+              glare: glareEffect,
+              shadow: shadowEffect,
+              disabled,
+              'track-window': !!trackWindow,
+            },
+            mod,
+          ]}
+        >
+          <div
+            {...getStyles('content', {
+              style: zLayers > 0 ? { transformStyle: 'preserve-3d' } : undefined,
+            })}
+          >
+            {contentChildren}
           </div>
-          {lightEffect && <div {...getStyles('light', { style: lightStyle })} />}
-          {glareEffect && <div {...getStyles('glare', { style: glareStyle })} />}
+          {lightEffect && (
+            <div
+              {...getStyles('light', { style: lightStyle })}
+              data-motion={lightMotion}
+              data-type={lightGradientType}
+            />
+          )}
+          {glareEffect && (
+            <div {...getStyles('glare', { style: glareStyle })} data-type={glareType} />
+          )}
         </Box>
       </Box>
     </ParallaxProvider>
@@ -1157,5 +1002,19 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
 });
 
 Parallax.classes = classes;
+Parallax.varsResolver = varsResolver;
 Parallax.displayName = 'Parallax';
 Parallax.Layer = ParallaxLayer;
+
+export namespace Parallax {
+  export type Props = ParallaxProps;
+  export type StylesNames = ParallaxStylesNames;
+  export type CssVariables = ParallaxCssVariables;
+  export type Factory = ParallaxFactory;
+
+  export namespace Layer {
+    export type Props = ParallaxLayerProps;
+    export type StylesNames = ParallaxLayerStylesNames;
+    export type Factory = ParallaxLayerFactory;
+  }
+}
