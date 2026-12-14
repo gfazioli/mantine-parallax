@@ -1088,3 +1088,44 @@ describe('ParallaxProvider value from 4.0', () => {
     expect(layer.style.transform).toBe('translateX(20px) translateY(-20px) translateZ(10px)');
   });
 });
+
+describe('review fixes', () => {
+  it('a Parallax.Layer passed as stable children restyles when classNames change', () => {
+    const layer = <Parallax.Layer depth={1}>x</Parallax.Layer>;
+    function Host({ cls }: { cls: string }) {
+      return <Parallax classNames={{ layer: cls }}>{layer}</Parallax>;
+    }
+    const { container, rerender } = renderStable(<Host cls="layer-off" />);
+    expect(container.querySelector('.layer-off')).toBeTruthy();
+    rerender(<Host cls="layer-on" />);
+    expect(container.querySelector('.layer-on')).toBeTruthy();
+    expect(container.querySelector('.layer-off')).toBeNull();
+  });
+
+  it('threshold 0 writes ratios of 0, not NaN', () => {
+    const { container } = render(<Parallax threshold={0}>x</Parallax>);
+    const { root } = getBoxes(container);
+    expect(root.style.getPropertyValue('--parallax-ratio-x')).toBe('0');
+    expect(root.style.getPropertyValue('--parallax-ratio-y')).toBe('0');
+  });
+
+  it('trackWindow with reducedMotionFeedback under reduced motion still answers a hover', () => {
+    const restore = mockReducedMotion();
+    const { container } = render(
+      <Parallax trackWindow reducedMotionFeedback>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root).toHaveAttribute('data-active');
+    expect(root.style.transform).toContain('rotateX(0deg)');
+    act(() => {
+      fireEvent.mouseLeave(outerBox, { relatedTarget: document.body });
+    });
+    expect(root).not.toHaveAttribute('data-active');
+    restore();
+  });
+});
