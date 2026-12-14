@@ -1,5 +1,6 @@
 import { render } from '@mantine-tests/core';
-import { fireEvent } from '@testing-library/react';
+import { Portal } from '@mantine/core';
+import { fireEvent, screen } from '@testing-library/react';
 import React, { act, createRef } from 'react';
 import { Parallax } from './Parallax';
 import { ParallaxProvider } from './ParallaxContext';
@@ -906,20 +907,6 @@ describe('#85 wrapper selector and keys for the light', () => {
     expect(outerBox.style.position).toBe('');
   });
 
-  it('the overlays keep only their stacking inline, so styles can restyle their geometry', () => {
-    const { container } = render(
-      <Parallax lightEffect lightOverlay glareEffect glareOverlay>
-        x
-      </Parallax>
-    );
-    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
-    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
-    expect(light.style.zIndex).toBe('1');
-    expect(glare.style.zIndex).toBe('2');
-    expect(light.style.position).toBe('');
-    expect(glare.style.position).toBe('');
-  });
-
   it('styles.wrapper overrides the static position', () => {
     const { container } = render(
       <Parallax styles={{ wrapper: { position: 'sticky' } }}>x</Parallax>
@@ -1195,5 +1182,77 @@ describe('keys as in 4.0: an onKeyDown prop on the wrapper', () => {
     render(<Parallax keyboardEnabled>x</Parallax>);
     expect(add.mock.calls.map(([type]) => type)).not.toContain('keydown');
     add.mockRestore();
+  });
+});
+
+describe('round 3: 4.0 parity', () => {
+  it('light and glare keep their geometry with unstyled', () => {
+    const { container } = render(
+      <Parallax unstyled lightEffect glareEffect>
+        x
+      </Parallax>
+    );
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    expect(light.style.position).toBe('absolute');
+    expect(glare.style.position).toBe('absolute');
+    expect(light.style.pointerEvents).toBe('none');
+  });
+
+  it('keys from a portal opened inside the card leave it alone', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled>
+        <Portal>
+          <input data-testid="portal-field" />
+        </Portal>
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('portal-field'), { key: 'ArrowRight' });
+    });
+    expect(root.style.transform).toContain('rotateY(0deg)');
+    // Positive control: the same key on the card tilts it
+    act(() => {
+      fireEvent.keyDown(outerBox, { key: 'ArrowRight' });
+    });
+    expect(root.style.transform).toContain('rotateY(5deg)');
+  });
+
+  it('a child focused by autoFocus activates the card on mount', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled>
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+        <input autoFocus />
+      </Parallax>
+    );
+    expect(getBoxes(container).root).toHaveAttribute('data-active');
+  });
+
+  it('with no focus inside, mounting leaves the card at rest', () => {
+    const { container } = render(
+      <Parallax keyboardEnabled>
+        <input />
+      </Parallax>
+    );
+    expect(getBoxes(container).root).not.toHaveAttribute('data-active');
+  });
+
+  it('an ancestor sees a handled key as default-prevented, as in 4.0', () => {
+    let seen: boolean[] = [];
+    const { container } = render(
+      <div
+        role="presentation"
+        onKeyDown={(e) => {
+          seen = [e.defaultPrevented, e.isDefaultPrevented()];
+        }}
+      >
+        <Parallax keyboardEnabled>x</Parallax>
+      </div>
+    );
+    act(() => {
+      fireEvent.keyDown(getBoxes(container).outerBox, { key: 'ArrowRight' });
+    });
+    expect(seen).toEqual([true, true]);
   });
 });

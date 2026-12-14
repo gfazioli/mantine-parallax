@@ -135,11 +135,14 @@ export interface ParallaxEngineOptions {
   nativeKeys: boolean;
 }
 
+/** What the key handler reads: a native event or React's synthetic one. */
+export type ParallaxKeyEvent = Pick<KeyboardEvent, 'key' | 'preventDefault'>;
+
 export interface ParallaxEngineReturnValue<
   T extends HTMLElement,
 > extends UseParallaxReturnValue<T> {
   /** The key handler, for a caller that binds it as a React `onKeyDown` prop. */
-  onKeyDown: (event: KeyboardEvent) => void;
+  onKeyDown: (event: ParallaxKeyEvent) => void;
 }
 
 /**
@@ -559,7 +562,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
   ]);
 
   const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
+    (e: ParallaxKeyEvent) => {
       if (!keyboardEnabled || isDisabled) {
         return;
       }
@@ -741,6 +744,15 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     root.addEventListener('keydown', onKeyDown);
     return () => root.removeEventListener('keydown', onKeyDown);
   }, [node, keyboardEnabled, nativeKeys]);
+
+  // Focus that landed inside before the listeners were bound (a child's autoFocus) or before
+  // keyboardEnabled turned on activates the element, as React's onFocus did
+  useEffect(() => {
+    const focused = (node?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement;
+    if (node && keyboardEnabled && focused && node.contains(focused)) {
+      handlersRef.current.focusin(new FocusEvent('focusin'));
+    }
+  }, [node, keyboardEnabled]);
   useEffect(() => {
     if (!tracking || !node) {
       return;
@@ -798,8 +810,12 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       targetRotationRef.current = { x: 0, y: 0 };
       springPositionRef.current = { x: 0, y: 0 };
       springVelocityRef.current = { x: 0, y: 0 };
+      const moved = rotationRef.current.x !== 0 || rotationRef.current.y !== 0;
       updateRotation({ x: 0, y: 0 });
       setPointer(REST_POINTER);
+      if (moved) {
+        onRotationChangeRef.current?.({ rotateX: 0, rotateY: 0, isHovering: isActiveRef.current });
+      }
     }
     wasStillRef.current = still;
   }, [still, updateRotation]);
