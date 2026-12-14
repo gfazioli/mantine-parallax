@@ -839,8 +839,17 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
           : 'center center';
   }
 
-  // The overlays' geometry lives in the CSS module; only the stacking depends on props
-  const overlayStyle = (zIndex: number): CSSProperties => ({ zIndex });
+  // Inline, as in 4.0: light and glare keep covering the card with unstyled or without styles.css
+  const overlayStyle = (zIndex: number): CSSProperties => ({
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    pointerEvents: 'none',
+    zIndex,
+    borderRadius: 'inherit',
+  });
 
   // Light
   let lightStyle: CSSProperties = {};
@@ -965,7 +974,17 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         role={keyboardEnabled ? 'group' : undefined}
         aria-roledescription={keyboardEnabled ? keyboardRoleDescription : undefined}
         aria-label={keyboardEnabled ? keyboardLabel : undefined}
-        onKeyDown={keyboardEnabled ? (e) => parallax.onKeyDown(e.nativeEvent) : undefined}
+        onKeyDown={
+          keyboardEnabled
+            ? (e) => {
+                // Keys from a portal opened inside the card (a Menu dropdown) leave it alone, as
+                // its pointer and focus events do
+                if (e.currentTarget.contains(e.target as Node)) {
+                  parallax.onKeyDown(e);
+                }
+              }
+            : undefined
+        }
         {...getStyles('wrapper', {
           style: {
             touchAction: touchEnabled && !isDisabled ? touchAction : undefined,

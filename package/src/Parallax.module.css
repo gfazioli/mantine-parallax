@@ -20,15 +20,6 @@
 }
 
 /* The light: hidden at rest with --parallax-light-rest-opacity: 0, full while active */
-/* The light and glare overlays cover the card and never take the pointer */
-.light,
-.glare {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-}
-
 .light {
   opacity: var(--parallax-light-rest-opacity, 1);
 

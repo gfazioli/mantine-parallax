@@ -305,6 +305,27 @@ describe('useParallax', () => {
     expect(card).toHaveAttribute('data-active');
   });
 
+  it('the return to rest under reduced motion is reported to onRotationChange', () => {
+    const motion = switchableReducedMotion();
+    afterThis(() => motion.restore());
+    const onRotationChange = jest.fn();
+    const { getByTestId } = render(
+      <Card keyboardEnabled reducedMotionFeedback onRotationChange={onRotationChange} />
+    );
+    const card = getByTestId('card');
+    act(() => {
+      fireEvent.focus(card);
+    });
+    act(() => {
+      fireEvent.keyDown(card, { key: 'ArrowRight' });
+    });
+    expect(onRotationChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rotateX: 0, rotateY: 5 })
+    );
+    motion.set(true);
+    expect(onRotationChange).toHaveBeenLastCalledWith({ rotateX: 0, rotateY: 0, isHovering: true });
+  });
+
   it('a frame queued for one element is dropped when the ref moves to another', () => {
     function Swap({ which }: { which: 'a' | 'b' }) {
       const { ref, rotateX, rotateY } = useParallax<HTMLButtonElement>();
