@@ -1287,9 +1287,13 @@ describe('#49 smooth in Safari', () => {
     expect(transitions.last().startTime).toBe(1000);
   });
 
-  it('leaves the mount and the return to rest alone', () => {
+  it('leaves the mount, the activation and the return to rest alone', () => {
     const { container } = render(<Parallax>x</Parallax>);
     const { root, outerBox } = getBoxes(container);
+    act(() => {
+      fireEvent.mouseEnter(outerBox);
+    });
+    expect(root).toHaveAttribute('data-active');
     expect(transitions.calls).toHaveLength(0);
     hoverAt(outerBox, 150, 50);
     const count = transitions.calls.length;

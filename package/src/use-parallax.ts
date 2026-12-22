@@ -130,7 +130,7 @@ function cancelFrame(ref: { current: number }) {
  * are left alone: they advance on their own, and starting many by hand costs Chromium frames.
  */
 function startPendingTransitions(node: HTMLElement) {
-  if (!navigator.vendor.startsWith('Apple')) {
+  if (!navigator.vendor?.startsWith('Apple')) {
     return;
   }
   node.getAnimations?.({ subtree: true }).forEach((animation) => {
@@ -139,6 +139,8 @@ function startPendingTransitions(node: HTMLElement) {
       'transitionProperty' in animation &&
       animation.pending &&
       animation.playState === 'running' &&
+      // One paused and played again by its owner waits too, but keeps its progress
+      animation.currentTime === 0 &&
       now != null
     ) {
       animation.startTime = now;
@@ -272,14 +274,14 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     setRotation(next);
   }, []);
 
-  // While the pose follows an input every render may retarget the element's transitions, and those
-  // of the layers, the light and the consumer's own styles. The return to rest is a single one.
-  const following = isActive || rotation.x !== 0 || rotation.y !== 0;
+  // Each move may retarget the element's transitions, and those of the layers, the light and the
+  // consumer's own styles. Not on activation, whose transitions may still change duration
+  // (enterTransitionDuration), nor on the return to rest, which starts once.
   useIsomorphicEffect(() => {
-    if (node && following) {
+    if (node && (isActive || rotation.x !== 0 || rotation.y !== 0)) {
       startPendingTransitions(node);
     }
-  }, [node, following, rotation.x, rotation.y, pointer]);
+  }, [rotation.x, rotation.y, pointer]);
 
   const setActive = useCallback((value: boolean) => {
     isActiveRef.current = value;
