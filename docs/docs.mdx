@@ -310,7 +310,7 @@ The resting pose can follow the page. The demo measures the card's distance from
 
 Touch is on by default: a finger dragged across the card tilts it, and `touchEnabled={false}` turns it off. `touchAction` sets the card's `touch-action`, `'none'` by default, so a swipe that starts on the card does not scroll the page. In a grid or a list of cards, set `touchAction="pan-y"`: a horizontal drag tilts the card and a vertical swipe scrolls the page.
 
-`gyroscopeEnabled` tilts the card with the device, measured from how it was held at the first reading and scaled by `gyroscopeSensitivity` (default 1). On iOS 13+ the card asks for motion access on the first tap.
+`gyroscopeEnabled` tilts the card with the device, measured from how it was held at the first reading and scaled by `gyroscopeSensitivity` (default 1). On iOS 13+ the card asks for motion access on the first tap. While the sensor drives the card, a pointer or a focus that leaves gives it back to the sensor instead of resting it.
 
 `keyboardEnabled` makes the card's wrapper focusable, with `tabIndex`, `role="group"`, `aria-roledescription` and `aria-label`. The arrow keys tilt the card by `keyboardStep` degrees (default 5), the light and the glare follow, and Escape resets it. `keyboardLabel` and `keyboardRoleDescription` replace the English defaults of the accessible name and the role description. It works with `springEffect`.
 

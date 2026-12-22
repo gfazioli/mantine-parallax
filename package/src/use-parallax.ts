@@ -467,6 +467,35 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     [node, still, invertRotation, threshold, clampRotation, driveTo, updatePointer]
   );
 
+  /** Moves to the pose of the last sensor reading, measured from the baseline. */
+  const followGyroscope = useCallback(() => {
+    const last = gyroLastRef.current;
+    const baseline = gyroBaselineRef.current;
+    if (!last || !baseline) {
+      return;
+    }
+    const sign = invertRotation ? -1 : 1;
+    const rotateX = clampRotation(
+      sign * (baseline.beta === null ? 0 : last.beta - baseline.beta) * gyroscopeSensitivity
+    );
+    const rotateY = clampRotation(
+      sign * (baseline.gamma === null ? 0 : last.gamma - baseline.gamma) * gyroscopeSensitivity
+    );
+    driveTo(rotateX, rotateY);
+    updatePointer(pointerFromRotation(rotateX, rotateY));
+  }, [invertRotation, clampRotation, gyroscopeSensitivity, driveTo, updatePointer]);
+
+  /** An input left the element: back to rest, or back to the gyroscope while it drives. */
+  const leave = useCallback(() => {
+    if (!gyroActiveRef.current) {
+      deactivate();
+      return;
+    }
+    cancelFrame(rafRef);
+    markSource('gyroscope');
+    followGyroscope();
+  }, [deactivate, markSource, followGyroscope]);
+
   const handleDeviceOrientation = useCallback(
     (e: DeviceOrientationEvent) => {
       if (isDisabled || still || !gyroscopeEnabled) {
@@ -494,34 +523,15 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       const gamma = e.gamma ?? last?.gamma ?? 0; // left-right tilt (-90 to 90)
       gyroLastRef.current = { beta, gamma };
 
-      const sign = invertRotation ? -1 : 1;
-      const rotateX = clampRotation(
-        sign * (baseline.beta === null ? 0 : beta - baseline.beta) * gyroscopeSensitivity
-      );
-      const rotateY = clampRotation(
-        sign * (baseline.gamma === null ? 0 : gamma - baseline.gamma) * gyroscopeSensitivity
-      );
-
       if (!gyroActiveRef.current) {
         gyroActiveRef.current = true;
         markSource('gyroscope');
         setActive(true);
       }
 
-      driveTo(rotateX, rotateY);
-      updatePointer(pointerFromRotation(rotateX, rotateY));
+      followGyroscope();
     },
-    [
-      isDisabled,
-      still,
-      gyroscopeEnabled,
-      gyroscopeSensitivity,
-      invertRotation,
-      clampRotation,
-      driveTo,
-      setActive,
-      markSource,
-    ]
+    [isDisabled, still, gyroscopeEnabled, followGyroscope, setActive, markSource]
   );
 
   const hasDeviceOrientation = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
@@ -568,12 +578,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
         gyroActiveRef.current = false;
         gyroBaselineRef.current = null;
         gyroLastRef.current = null;
-        const wasActive = isActiveRef.current;
         deactivate();
-        // Another input may have left the card while the sensor still moved it: report the rest too
-        if (!wasActive && !(springEffect && resetOnLeave)) {
-          reportRest();
-        }
       }
       return;
     }
@@ -590,16 +595,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     return () => {
       window.removeEventListener('deviceorientation', handleDeviceOrientation);
     };
-  }, [
-    gyroAllowed,
-    gyroGranted,
-    hasDeviceOrientation,
-    handleDeviceOrientation,
-    deactivate,
-    springEffect,
-    resetOnLeave,
-    reportRest,
-  ]);
+  }, [gyroAllowed, gyroGranted, hasDeviceOrientation, handleDeviceOrientation, deactivate]);
 
   const handleKeyDown = useCallback(
     (e: ParallaxKeyEvent) => {
@@ -684,7 +680,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     mouseleave: () => {
       setIsPointerOver(false);
       if (!tracking) {
-        deactivate();
+        leave();
       }
     },
     mousemove: (e) => {
@@ -724,7 +720,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       // Focus moving between the card's own elements stays inside: no exit and new entry
       const next = e.relatedTarget;
       if (keyboardEnabled && !(next instanceof Node && node?.contains(next))) {
-        deactivate();
+        leave();
       }
     },
     click: () => {
@@ -802,7 +798,7 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     const onOut = (e: MouseEvent) => {
       // relatedTarget is null when the pointer leaves the window
       if (!e.relatedTarget && isActiveRef.current) {
-        deactivate();
+        leave();
       }
     };
     window.addEventListener('mousemove', onMove, { passive: true });
@@ -811,16 +807,16 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseout', onOut);
     };
-  }, [tracking, trackWindow, node, activate, deactivate, scheduleUpdate]);
+  }, [tracking, trackWindow, node, activate, leave, scheduleUpdate]);
 
   // Tracking turned off while active: return to rest
   const wasTrackingRef = useRef(tracking);
   useEffect(() => {
     if (wasTrackingRef.current && !tracking && isActiveRef.current && !isPointerOver) {
-      deactivate();
+      leave();
     }
     wasTrackingRef.current = tracking;
-  }, [tracking, isPointerOver, deactivate]);
+  }, [tracking, isPointerOver, leave]);
 
   // Deactivate when disabled turns on mid-hover
   useEffect(() => {
@@ -829,10 +825,12 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     }
   }, [isDisabled, deactivate]);
 
-  // Reduced motion turning on while the card is turned: back to rest at once, still answering
-  const wasStillRef = useRef(still);
+  // Reduced motion turning on while the card is turned, or on its way back: at rest at once
+  const flat = still || (reducedMotion && resetOnLeave);
+  const wasFlatRef = useRef(flat);
   useEffect(() => {
-    if (still && !wasStillRef.current) {
+    if (flat && !wasFlatRef.current) {
+      const springing = springRafRef.current !== 0;
       cancelFrame(rafRef);
       cancelFrame(springRafRef);
       targetRotationRef.current = { x: 0, y: 0 };
@@ -841,12 +839,12 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       const moved = rotationRef.current.x !== 0 || rotationRef.current.y !== 0;
       updateRotation({ x: 0, y: 0 });
       setPointer(REST_POINTER);
-      if (moved) {
+      if (moved || springing) {
         onRotationChangeRef.current?.({ rotateX: 0, rotateY: 0, isHovering: isActiveRef.current });
       }
     }
-    wasStillRef.current = still;
-  }, [still, updateRotation]);
+    wasFlatRef.current = flat;
+  }, [flat, updateRotation]);
 
   // Keep the spring in step when it is toggled
   useEffect(() => {
