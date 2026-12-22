@@ -35,6 +35,12 @@ Beyond hover, Parallax integrates with scroll-driven interactions by feeding val
 >
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-parallax/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
+## Video tutorial
+
+[![Add a 3D tilt card to your page | Mantine Extensions Tutorial 10](https://i.ytimg.com/vi/rxMm0lDQXyY/maxresdefault.jpg)](https://www.youtube.com/watch?v=rxMm0lDQXyY)
+
+**Add a 3D tilt card to your page** (2:03): install Parallax and wrap a Mantine Card, split its picture into layers with shift and float the words above it with z, add a glare and a shadow that follow the tilt, let it spring back to rest with springEffect, and set touchAction to pan-y so a swipe that starts on the card still scrolls the page. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Features
 
 - **3D tilt**: the card turns toward the pointer; `threshold` sets the full swing, `maxRotation` clamps it, `perspective` takes px or any CSS value, `hoverScale` zooms while active

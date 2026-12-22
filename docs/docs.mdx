@@ -1,6 +1,7 @@
 import { Code, Table, Text } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { InstallScript } from './components/InstallScript/InstallScript';
+import { Tutorial } from './components/Tutorial/Tutorial';
 import * as demos from './demos';
 
 ## Installation
@@ -229,6 +230,18 @@ Wrap any element and give the card a width with `w` (and a height with `h`, if i
 `threshold` is the full swing in degrees: the card turns ±threshold / 2 at its edges, so the default 40 tilts it 20°. Coming from Mantine's Tilt, `maxRotate={n}` is `threshold={2 * n}`. `maxRotation` clamps instead: the card stops turning in the outer part of its surface, while `threshold` scales the whole swing. `perspective` takes a number of px (10000 or more turns it off) or any CSS value, such as `'40rem'` or `'var(--card-perspective)'`. `hoverScale` zooms the card while it is active, `resetOnLeave={false}` keeps the last pose when the pointer leaves, `invertRotation` tilts the card away from the pointer and `disabled` turns the effect off.
 
 <Demo data={demos.configurator} />
+
+## Video tutorial
+
+<Tutorial
+  n={10}
+  id="rxMm0lDQXyY"
+  title="Add a 3D tilt card to your page"
+  summary="Install Parallax and wrap a Mantine Card, split its picture into layers with shift and float the words above it with z, add a glare and a shadow that follow the tilt, let it spring back to rest with springEffect, and set touchAction to pan-y so a swipe that starts on the card still scrolls the page."
+  version="4.1.1"
+  seconds={122.4}
+  published="2026-12-22"
+/>
 
 ## Layers
 
