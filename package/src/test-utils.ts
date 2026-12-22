@@ -130,6 +130,36 @@ export function switchableReducedMotion() {
   };
 }
 
+/**
+ * jsdom has no animations: makes every element answer `getAnimations` with one transition the last
+ * style change just created (pending, no start time), plus the given animations.
+ */
+export function installTransitions(others: object[] = []) {
+  const proto = HTMLElement.prototype as any;
+  const calls: { element: HTMLElement; subtree: boolean }[] = [];
+  const pending = () => ({
+    transitionProperty: 'transform',
+    pending: true,
+    playState: 'running',
+    startTime: null as number | null,
+    timeline: { currentTime: 1000 },
+  });
+  let created = pending();
+  proto.getAnimations = function getAnimations(options?: { subtree?: boolean }) {
+    calls.push({ element: this, subtree: !!options?.subtree });
+    created = pending();
+    return [created, ...others];
+  };
+  return {
+    calls,
+    /** The transition the last call returned. */
+    last: () => created,
+    restore: () => {
+      delete proto.getAnimations;
+    },
+  };
+}
+
 /** Installs a DeviceOrientationEvent with no permission API and returns a dispatcher. */
 export function installDeviceOrientation() {
   const hadIt = 'DeviceOrientationEvent' in window;

@@ -286,7 +286,8 @@ export interface ParallaxBaseProps {
 
   /**
    * The duration in milliseconds of the moves while the card is active (card, layers,
-   * `contentParallax` children and glare). `0` follows the pointer with no transition.
+   * `contentParallax` children, `lightMotion="transform"` and the `spot` and `sheen` glare). `0`
+   * follows the pointer with no transition.
    * Defaults to a third of `transitionDuration`.
    */
   hoverTransitionDuration?: number;
@@ -851,14 +852,14 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     borderRadius: 'inherit',
   });
 
+  // What the light and the band glare transition while active. Not their gradient, which Safari
+  // interpolates: it would trail the pointer there, and only there
+  const fade = `opacity ${restDuration}ms ${transitionEasing}`;
+
   // Light
   let lightStyle: CSSProperties = {};
   if (lightEffect) {
-    const lightTransition = prefersReducedMotion
-      ? still
-        ? `opacity ${restDuration}ms ${transitionEasing}`
-        : 'none'
-      : undefined;
+    const lightTransition = prefersReducedMotion ? (still ? fade : 'none') : undefined;
 
     if (lightMotion === 'transform') {
       lightStyle = { ...overlayStyle(lightOverlay ? 1 : -1), transition: lightTransition };
@@ -875,7 +876,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         background: gradient,
         transition:
           lightTransition ??
-          `background ${restDuration}ms ${transitionEasing}, opacity ${restDuration}ms ${transitionEasing}`,
+          (isHovering ? fade : `background ${restDuration}ms ${transitionEasing}, ${fade}`),
       };
     }
   }
@@ -894,9 +895,11 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         opacity: isHovering ? glareMaxOpacity : 0,
         transition: prefersReducedMotion
           ? still
-            ? `opacity ${restDuration}ms ${transitionEasing}`
+            ? fade
             : 'none'
-          : `opacity ${restDuration}ms ${transitionEasing}, background ${hoverDuration}ms ${transitionEasing}`,
+          : isHovering
+            ? fade
+            : `${fade}, background ${hoverDuration}ms ${transitionEasing}`,
       };
     } else {
       glareStyle = overlayStyle(glareOverlay ? 2 : -1);

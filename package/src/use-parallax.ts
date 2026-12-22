@@ -123,6 +123,29 @@ function cancelFrame(ref: { current: number }) {
   }
 }
 
+/**
+ * Starts the transitions the last render created under `node`, in WebKit only. Safari resolves a new
+ * transition's start time on its first frame, so one retargeted on every frame, as under a moving
+ * pointer, never leaves its first value: the card stands still, then jumps (#49). The other engines
+ * are left alone: they advance on their own, and starting many by hand costs Chromium frames.
+ */
+function startPendingTransitions(node: HTMLElement) {
+  if (!navigator.vendor.startsWith('Apple')) {
+    return;
+  }
+  node.getAnimations?.({ subtree: true }).forEach((animation) => {
+    const now = animation.timeline?.currentTime;
+    if (
+      'transitionProperty' in animation &&
+      animation.pending &&
+      animation.playState === 'running' &&
+      now != null
+    ) {
+      animation.startTime = now;
+    }
+  });
+}
+
 /** Light/glare position for a rotation that has no pointer (gyroscope, keyboard). */
 function pointerFromRotation(rotateX: number, rotateY: number): Point {
   return {
@@ -248,6 +271,15 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     rotationRef.current = next;
     setRotation(next);
   }, []);
+
+  // While the pose follows an input every render may retarget the element's transitions, and those
+  // of the layers, the light and the consumer's own styles. The return to rest is a single one.
+  const following = isActive || rotation.x !== 0 || rotation.y !== 0;
+  useIsomorphicEffect(() => {
+    if (node && following) {
+      startPendingTransitions(node);
+    }
+  }, [node, following, rotation.x, rotation.y, pointer]);
 
   const setActive = useCallback((value: boolean) => {
     isActiveRef.current = value;
