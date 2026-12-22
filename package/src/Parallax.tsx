@@ -715,6 +715,14 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
     [classNames, styles, attributes, unstyled, vars, theme]
   );
 
+  // How far the card was turned when the input left it, in degrees
+  const leftAtRef = useRef(0);
+  useIsomorphicEffect(() => {
+    if (isHovering) {
+      leftAtRef.current = Math.hypot(rotation.x, rotation.y);
+    }
+  });
+
   // The first move after activation can use its own, longer duration
   const [entering, setEntering] = useState(false);
   const enterEnabled =
@@ -795,6 +803,14 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   const rotateTransform = (x: number, y: number) =>
     `rotateX(${x}deg) rotateY(${y}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`;
 
+  // With the spring no CSS transition brings the card back: until the spring settles, the pose at
+  // rest is the rotation it still has plus a growing share of the initial one, so it starts from where it is
+  const angle = Math.hypot(rotation.x, rotation.y);
+  const springing = springEffect && !isHovering && !prefersReducedMotion && leftAtRef.current > 0;
+  const arrived = springing ? 1 - Math.min(1, angle / leftAtRef.current) : 1;
+  const restX = initialRotationX * arrived + (springing ? rotation.x : 0);
+  const restY = initialRotationY * arrived + (springing ? rotation.y : 0);
+
   const cardStyle: CSSProperties = {
     // box-shadow is NOT GPU-accelerated — transitioning it during hover causes repaint lag.
     // During hover, rotation updates at 60fps via RAF so the shadow is already smooth.
@@ -813,7 +829,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
         ? `perspective(${perspectiveValue}) ${rotateTransform(rotation.x, rotation.y)}${scaleValue}`
         : !resetOnLeave && (rotation.x !== 0 || rotation.y !== 0)
           ? `perspective(${perspectiveValue}) ${rotateTransform(rotation.x, rotation.y)}`
-          : `perspective(${initialPerspectiveValue}) rotateX(${initialRotationX}deg) rotateY(${initialRotationY}deg) rotateZ(${initialRotationZ}deg) skewX(${initialSkewX}deg) skewY(${initialSkewY}deg)`,
+          : `perspective(${initialPerspectiveValue}) ${rotateTransform(restX, restY)}`,
     transformStyle: 'preserve-3d',
     overflow: 'visible',
     // Live values for CSS: pointer position over the card (0 to 100) and rotation over the edge

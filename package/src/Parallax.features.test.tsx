@@ -13,6 +13,7 @@ import {
   mockReducedMotion,
   renderStable,
   stubRect,
+  switchableReducedMotion,
   type FrameQueue,
 } from './test-utils';
 
@@ -1328,5 +1329,136 @@ describe('#49 smooth in Safari', () => {
     });
     expect(light.style.transition).toBe(rest.light);
     expect(glare.style.transition).toBe(rest.glare);
+  });
+});
+
+describe('springEffect on the return to rest', () => {
+  const rotateY = (root: HTMLElement) =>
+    Number(root.style.transform.match(/rotateY\((.+?)deg\)/)?.[1]);
+
+  it.each([
+    ['the flat pose', 0],
+    ['a tilted pose at rest', 12],
+  ])('springs back to %s instead of snapping', (_name, initialRotationY) => {
+    const { container } = render(
+      <Parallax springEffect initialRotationY={initialRotationY}>
+        x
+      </Parallax>
+    );
+    const { root, outerBox } = getBoxes(container);
+    const atRest = root.style.transform;
+    hoverAt(outerBox, 200, 50);
+    frames.flush(120);
+    expect(rotateY(root)).toBeCloseTo(20, 1);
+
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(rotateY(root)).toBeCloseTo(20, 1);
+    frames.flush(6);
+    expect(rotateY(root)).toBeGreaterThan(initialRotationY + 1);
+    expect(rotateY(root)).toBeLessThan(20);
+    frames.flush(300);
+    expect(root.style.transform).toBe(atRest);
+    expect(frames.pending()).toBe(0);
+  });
+
+  /** Leaves a card turned 20 degrees and lets the spring bring it part of the way back. */
+  function leaveMidway(ui: React.ReactElement) {
+    const view = renderStable(ui);
+    const { root, outerBox } = getBoxes(view.container);
+    hoverAt(outerBox, 200, 50);
+    frames.flush(120);
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    frames.flush(6);
+    expect(Math.abs(rotateY(root))).toBeGreaterThan(1);
+    return { ...view, root };
+  }
+
+  it('ends the return when springEffect turns off, and stays at rest when it turns on again', () => {
+    const onRotationChange = jest.fn();
+    const card = (springEffect: boolean) => (
+      <Parallax springEffect={springEffect} onRotationChange={onRotationChange}>
+        x
+      </Parallax>
+    );
+    const { root, rerender } = leaveMidway(card(true));
+    rerender(card(false));
+    expect(rotateY(root)).toBe(0);
+    expect(onRotationChange).toHaveBeenLastCalledWith({
+      rotateX: 0,
+      rotateY: 0,
+      isHovering: false,
+    });
+    rerender(card(true));
+    frames.flush(10);
+    expect(rotateY(root)).toBe(0);
+  });
+
+  it('stops moving the card when reduced motion turns on', () => {
+    const reducedMotion = switchableReducedMotion();
+    try {
+      const { root } = leaveMidway(<Parallax springEffect>x</Parallax>);
+      reducedMotion.set(true);
+      expect(rotateY(root)).toBe(0);
+      frames.flush(3);
+      expect(rotateY(root)).toBe(0);
+    } finally {
+      reducedMotion.restore();
+    }
+  });
+
+  it('comes back to rest when the gyroscope turns off mid-spring', () => {
+    const gyroscope = installDeviceOrientation();
+    try {
+      const card = (gyroscopeEnabled: boolean) => (
+        <Parallax springEffect gyroscopeEnabled={gyroscopeEnabled}>
+          x
+        </Parallax>
+      );
+      const { container, rerender } = renderStable(card(true));
+      const { root } = getBoxes(container);
+      gyroscope.dispatch(10, 10);
+      gyroscope.dispatch(10, 30);
+      frames.flush(8);
+      expect(rotateY(root)).toBeGreaterThan(1);
+      rerender(card(false));
+      frames.flush(300);
+      expect(rotateY(root)).toBeCloseTo(0, 5);
+      expect(root).not.toHaveAttribute('data-active');
+      expect(frames.pending()).toBe(0);
+    } finally {
+      gyroscope.restore();
+    }
+  });
+
+  it('reports the rest when the gyroscope turns off after the mouse left the card', () => {
+    const gyroscope = installDeviceOrientation();
+    try {
+      const onRotationChange = jest.fn();
+      const card = (gyroscopeEnabled: boolean) => (
+        <Parallax gyroscopeEnabled={gyroscopeEnabled} onRotationChange={onRotationChange}>
+          x
+        </Parallax>
+      );
+      const { container, rerender } = renderStable(card(true));
+      const { outerBox } = getBoxes(container);
+      gyroscope.dispatch(10, 10);
+      act(() => {
+        fireEvent.mouseLeave(outerBox);
+      });
+      gyroscope.dispatch(10, 30);
+      expect(onRotationChange.mock.lastCall?.[0].rotateY).not.toBe(0);
+      rerender(card(false));
+      expect(onRotationChange).toHaveBeenLastCalledWith({
+        rotateX: 0,
+        rotateY: 0,
+        isHovering: false,
+      });
+    } finally {
+      gyroscope.restore();
+    }
   });
 });

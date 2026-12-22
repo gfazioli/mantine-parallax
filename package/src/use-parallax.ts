@@ -568,11 +568,12 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
         gyroActiveRef.current = false;
         gyroBaselineRef.current = null;
         gyroLastRef.current = null;
-        setActive(false);
-        if (resetOnLeave) {
-          updateRotation({ x: 0, y: 0 });
+        const wasActive = isActiveRef.current;
+        deactivate();
+        // Another input may have left the card while the sensor still moved it: report the rest too
+        if (!wasActive && !(springEffect && resetOnLeave)) {
+          reportRest();
         }
-        reportRest();
       }
       return;
     }
@@ -594,9 +595,9 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
     gyroGranted,
     hasDeviceOrientation,
     handleDeviceOrientation,
+    deactivate,
+    springEffect,
     resetOnLeave,
-    updateRotation,
-    setActive,
     reportRest,
   ]);
 
@@ -856,6 +857,11 @@ export function useParallaxEngine<T extends HTMLElement = HTMLElement>(
       cancelAnimationFrame(springRafRef.current);
       springRafRef.current = 0;
       springVelocityRef.current = { x: 0, y: 0 };
+      // The return to rest it was driving ends here
+      if (!isActiveRef.current && resetOnLeave) {
+        updateRotation({ x: 0, y: 0 });
+        reportRest();
+      }
       springPositionRef.current = { ...rotationRef.current };
     }
   }, [springEffect]);

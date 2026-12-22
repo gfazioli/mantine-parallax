@@ -64,7 +64,7 @@ Perspective values >= 10000 are treated as `'none'` (effectively disabling persp
 `springEffect` enables a physics-based spring animation for smooth return-to-center and keyboard-driven movement.
 
 ### Transitions in Safari
-Safari resolves a new transition's start time on its first frame, so one retargeted on every frame never advances (#49): `startPendingTransitions` in `use-parallax.ts` starts them after each render, in WebKit only (by hand it costs Chromium frames with many cards). Safari also interpolates gradients, so no `background` transition may be active while a gradient follows the pointer. jsdom sees neither: check a change to the transitions in Safari itself, with the workspace's `scripts/engine-probe/safari/`.
+Safari resolves a new transition's start time on its first frame, so one retargeted on every frame never advances (#49): `startPendingTransitions` in `use-parallax.ts` starts them after each move, in WebKit only (by hand it costs Chromium frames with many cards). Safari also interpolates gradients, so no `background` transition may be active while a gradient follows the pointer. jsdom sees neither: check a change to the transitions in Safari itself, with the workspace's `scripts/engine-probe/safari/`.
 
 ### Content Parallax
 - `contentParallax` (legacy) uses `React.Children.map` + `cloneElement` to inject per-child transform styles based on child index. Does not work with Fragment or non-element children.
