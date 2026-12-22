@@ -330,7 +330,7 @@ Parallax does not draw a focus ring. The focusable element is the untilted wrapp
 
 <Demo data={demos.transitions} />
 
-`transitionDuration` (default 300 ms) times the return to rest. `hoverTransitionDuration` times the moves while the card is active (the card, the layers, the `contentParallax` children and the glare); it defaults to a third of `transitionDuration`, and `0` follows the pointer with no transition. With `trackWindow`, a pointer outside the card moves it with `transitionDuration` instead, so the card glides toward a pointer far away rather than jumping. `enterTransitionDuration` gives the first move after the card becomes active its own, longer duration, so a pointer that enters near an edge does not snap the card to the edge angle; try 250. It has no effect with `springEffect`. `transitionEasing` (default `'ease-out'`) takes any CSS timing function.
+`transitionDuration` (default 300 ms) times the return to rest. `hoverTransitionDuration` times the moves while the card is active (the card, the layers, the `contentParallax` children, the light with `lightMotion="transform"` and the `spot` and `sheen` glare); it defaults to a third of `transitionDuration`, and `0` follows the pointer with no transition. With `trackWindow`, a pointer outside the card moves it with `transitionDuration` instead, so the card glides toward a pointer far away rather than jumping. `enterTransitionDuration` gives the first move after the card becomes active its own, longer duration, so a pointer that enters near an edge does not snap the card to the edge angle; try 250. It has no effect with `springEffect`. `transitionEasing` (default `'ease-out'`) takes any CSS timing function.
 
 ## Tracking hover
 
@@ -356,7 +356,7 @@ The card writes its live state as CSS variables, so your CSS can follow the tilt
 
 <Demo data={demos.headless} />
 
-`useParallax` is the input model of `Parallax` as a hook, for your own markup: the pointer, touch, keys, gyroscope and window tracking, the spring and the callbacks. Put its `ref` on the element that receives the input and apply the rotation to an element inside it, as the demo does. Keyboard input needs that element to be focusable (`tabIndex={0}`). The hook does not set `touch-action`: set it on the element yourself, `'none'` or `'pan-y'`, so a drag does not scroll the page.
+`useParallax` is the input model of `Parallax` as a hook, for your own markup: the pointer, touch, keys, gyroscope and window tracking, the spring and the callbacks. Put its `ref` on the element that receives the input and apply the rotation to an element inside it, as the demo does. Keyboard input needs that element to be focusable (`tabIndex={0}`). The hook does not set `touch-action`: set it on the element yourself, `'none'` or `'pan-y'`, so a drag does not scroll the page. In Safari the hook also starts the CSS transitions on that element and inside it, because Safari never advances one that changes on every frame: a transition on your own card is as smooth there as in the other browsers.
 
 <Table striped withTableBorder verticalSpacing="xs" my="md">
   <Table.Thead>

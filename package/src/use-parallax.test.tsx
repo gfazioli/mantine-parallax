@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import {
   installDeviceOrientation,
   installFrameQueue,
+  installTransitions,
   stubRect,
   switchableReducedMotion,
   type FrameQueue,
@@ -497,5 +498,72 @@ describe('useParallax keys on the root', () => {
     });
     expect(card.style.transform).toBe('rotateX(0deg) rotateY(5deg)');
     unmount();
+  });
+});
+
+describe('useParallax and the transitions of your own styles', () => {
+  function move(card: HTMLElement) {
+    stubRect(card);
+    act(() => {
+      fireEvent.mouseEnter(card);
+    });
+    act(() => {
+      fireEvent.mouseMove(card, { clientX: 150, clientY: 50 });
+    });
+    frames.flush();
+  }
+
+  it('starts only a transition that waits for its first frame', () => {
+    const waiting = { pending: true, playState: 'running', timeline: { currentTime: 1000 } };
+    const untouched = [
+      { ...waiting, transitionProperty: 'color', pending: false, startTime: 400 },
+      { ...waiting, transitionProperty: 'color', playState: 'paused', startTime: null },
+      { ...waiting, transitionProperty: 'color', timeline: { currentTime: null }, startTime: null },
+      { ...waiting, transitionProperty: 'color', timeline: null, startTime: null },
+      { ...waiting, animationName: 'spin', startTime: null },
+    ];
+    const before = untouched.map((animation) => animation.startTime);
+    const transitions = installTransitions(untouched);
+    afterThis(transitions.restore);
+    const { getByTestId } = render(<Card />);
+    move(getByTestId('card'));
+    expect(transitions.last().startTime).toBe(1000);
+    expect(untouched.map((animation) => animation.startTime)).toEqual(before);
+  });
+
+  it('leaves the transitions to the browser outside WebKit', () => {
+    // jsdom answers as Safari does: the control is the test above
+    expect(navigator.vendor).toBe('Apple Computer, Inc.');
+    const vendor = jest.spyOn(navigator, 'vendor', 'get').mockReturnValue('Google Inc.');
+    afterThis(() => vendor.mockRestore());
+    const transitions = installTransitions();
+    afterThis(transitions.restore);
+    const { getByTestId } = render(<Card />);
+    move(getByTestId('card'));
+    expect(getByTestId('card').style.transform).toBe('rotateX(0deg) rotateY(10deg)');
+    expect(transitions.calls).toHaveLength(0);
+  });
+
+  it('tilts where getAnimations is missing', () => {
+    expect('getAnimations' in HTMLElement.prototype).toBe(false);
+    const { getByTestId } = render(<Card />);
+    move(getByTestId('card'));
+    expect(getByTestId('card').style.transform).toBe('rotateX(0deg) rotateY(10deg)');
+  });
+
+  it('keeps starting them while the spring brings the pose back', () => {
+    const transitions = installTransitions();
+    afterThis(transitions.restore);
+    const { getByTestId } = render(<Card springEffect />);
+    const card = getByTestId('card');
+    move(card);
+    frames.flush(4);
+    act(() => {
+      fireEvent.mouseLeave(card);
+    });
+    const count = transitions.calls.length;
+    frames.flush(3);
+    expect(card).not.toHaveAttribute('data-active');
+    expect(transitions.calls.length).toBeGreaterThan(count);
   });
 });

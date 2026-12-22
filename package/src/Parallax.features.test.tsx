@@ -9,6 +9,7 @@ import {
   getBoxes,
   installDeviceOrientation,
   installFrameQueue,
+  installTransitions,
   mockReducedMotion,
   renderStable,
   stubRect,
@@ -384,9 +385,9 @@ describe('#71 hoverTransitionDuration', () => {
     expect(root.style.transition).toBe('transform 100ms ease-out');
   });
 
-  it('sets the moves of the card, layers, contentParallax children and glare, not the return', () => {
+  it('sets the moves of the card, layers, contentParallax children and compositor paths, not the return', () => {
     const { container } = render(
-      <Parallax hoverTransitionDuration={40} glareEffect contentParallax>
+      <Parallax hoverTransitionDuration={40} contentParallax>
         <span data-testid="child">a</span>
       </Parallax>
     );
@@ -399,8 +400,10 @@ describe('#71 hoverTransitionDuration', () => {
       'transform 40ms ease-out'
     );
     expect(
-      (container.querySelector('.mantine-Parallax-glare') as HTMLElement).style.transition
-    ).toBe('opacity 300ms ease-out, background 40ms ease-out');
+      (container.querySelector('.mantine-Parallax-root') as HTMLElement).style.getPropertyValue(
+        '--parallax-move-duration'
+      )
+    ).toBe('40ms');
     act(() => {
       fireEvent.mouseLeave(outerBox);
     });
@@ -1254,5 +1257,72 @@ describe('round 3: 4.0 parity', () => {
       fireEvent.keyDown(getBoxes(container).outerBox, { key: 'ArrowRight' });
     });
     expect(seen).toEqual([true, true]);
+  });
+});
+
+describe('#49 smooth in Safari', () => {
+  let transitions: ReturnType<typeof installTransitions>;
+  beforeEach(() => {
+    transitions = installTransitions();
+  });
+  afterEach(() => {
+    transitions.restore();
+  });
+
+  it('starts the transitions of the card and everything in it on every move', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { outerBox } = getBoxes(container);
+    hoverAt(outerBox, 150, 50);
+    const first = transitions.last();
+    expect(transitions.calls.at(-1)).toEqual({ element: outerBox, subtree: true });
+    expect(first.startTime).toBe(1000);
+
+    const count = transitions.calls.length;
+    act(() => {
+      fireEvent.mouseMove(outerBox, { clientX: 160, clientY: 50 });
+    });
+    frames.flush();
+    expect(transitions.calls.length).toBeGreaterThan(count);
+    expect(transitions.last()).not.toBe(first);
+    expect(transitions.last().startTime).toBe(1000);
+  });
+
+  it('leaves the mount and the return to rest alone', () => {
+    const { container } = render(<Parallax>x</Parallax>);
+    const { root, outerBox } = getBoxes(container);
+    expect(transitions.calls).toHaveLength(0);
+    hoverAt(outerBox, 150, 50);
+    const count = transitions.calls.length;
+    expect(count).toBeGreaterThan(0);
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(root).not.toHaveAttribute('data-active');
+    expect(transitions.calls).toHaveLength(count);
+  });
+
+  it('the light and the band glare carry no gradient transition while they follow the pointer', () => {
+    const { container } = render(
+      <Parallax lightEffect glareEffect>
+        x
+      </Parallax>
+    );
+    const { outerBox } = getBoxes(container);
+    const light = container.querySelector('.mantine-Parallax-light') as HTMLElement;
+    const glare = container.querySelector('.mantine-Parallax-glare') as HTMLElement;
+    const rest = {
+      light: 'background 300ms ease-out, opacity 300ms ease-out',
+      glare: 'opacity 300ms ease-out, background 100ms ease-out',
+    };
+    expect(light.style.transition).toBe(rest.light);
+    expect(glare.style.transition).toBe(rest.glare);
+    hoverAt(outerBox, 150, 50);
+    expect(light.style.transition).toBe('opacity 300ms ease-out');
+    expect(glare.style.transition).toBe('opacity 300ms ease-out');
+    act(() => {
+      fireEvent.mouseLeave(outerBox);
+    });
+    expect(light.style.transition).toBe(rest.light);
+    expect(glare.style.transition).toBe(rest.glare);
   });
 });
