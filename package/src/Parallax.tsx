@@ -806,7 +806,7 @@ export const Parallax = polymorphicFactory<ParallaxFactory>((_props) => {
   // With the spring no CSS transition brings the card back: until the spring settles, the pose at
   // rest is the rotation it still has plus a growing share of the initial one, so it starts from where it is
   const angle = Math.hypot(rotation.x, rotation.y);
-  const springing = springEffect && !isHovering && !prefersReducedMotion && leftAtRef.current > 0;
+  const springing = springEffect && !isHovering && leftAtRef.current > 0;
   const arrived = springing ? 1 - Math.min(1, angle / leftAtRef.current) : 1;
   const restX = initialRotationX * arrived + (springing ? rotation.x : 0);
   const restY = initialRotationY * arrived + (springing ? rotation.y : 0);

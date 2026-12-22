@@ -58,7 +58,7 @@ Perspective values >= 10000 are treated as `'none'` (effectively disabling persp
 - `keyboardEnabled` adds `tabIndex={0}`, `role="group"`, `aria-roledescription`, and `aria-label` to the outer Box. Arrow keys control tilt, Escape resets. Works with `springEffect` for bouncy keyboard-driven movement.
 
 ### Gyroscope / DeviceOrientation API
-`gyroscopeEnabled` prop uses the DeviceOrientation API for tilt control. Not available in all browsers. On iOS 13+, permission is requested on first user interaction (tap/click) via `DeviceOrientationEvent.requestPermission()`. The component handles the async permission flow transparently.
+`gyroscopeEnabled` prop uses the DeviceOrientation API for tilt control. Not available in all browsers. On iOS 13+, permission is requested on first user interaction (tap/click) via `DeviceOrientationEvent.requestPermission()`. The component handles the async permission flow transparently. While the sensor drives the card, a leave (mouse, focus, window) goes through `leave()`, which gives the card back to the last reading: the sensor activates it only once, and a tap elsewhere sends a phone's card a `mouseleave`.
 
 ### Spring Effect
 `springEffect` enables a physics-based spring animation for smooth return-to-center and keyboard-driven movement.

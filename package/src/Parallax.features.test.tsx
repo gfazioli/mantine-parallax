@@ -1403,6 +1403,9 @@ describe('springEffect on the return to rest', () => {
       const { root } = leaveMidway(<Parallax springEffect>x</Parallax>);
       reducedMotion.set(true);
       expect(rotateY(root)).toBe(0);
+      expect(frames.pending()).toBe(0);
+      // Turned off again before the spring would have settled: nothing resumes
+      reducedMotion.set(false);
       frames.flush(3);
       expect(rotateY(root)).toBe(0);
     } finally {
@@ -1434,23 +1437,38 @@ describe('springEffect on the return to rest', () => {
     }
   });
 
-  it('reports the rest when the gyroscope turns off after the mouse left the card', () => {
+  it('keeps following the gyroscope when the mouse leaves, and rests when it turns off', () => {
     const gyroscope = installDeviceOrientation();
     try {
       const onRotationChange = jest.fn();
+      const onHoverChange = jest.fn();
       const card = (gyroscopeEnabled: boolean) => (
-        <Parallax gyroscopeEnabled={gyroscopeEnabled} onRotationChange={onRotationChange}>
+        <Parallax
+          gyroscopeEnabled={gyroscopeEnabled}
+          onRotationChange={onRotationChange}
+          onHoverChange={onHoverChange}
+        >
           x
         </Parallax>
       );
       const { container, rerender } = renderStable(card(true));
-      const { outerBox } = getBoxes(container);
+      const { root, outerBox } = getBoxes(container);
       gyroscope.dispatch(10, 10);
+      gyroscope.dispatch(10, 25);
+      const pose = rotateY(root);
+      expect(pose).toBe(15);
+      // A tap on the card, then one outside it
+      hoverAt(outerBox, 20, 50);
+      frames.flush(1);
+      expect(rotateY(root)).not.toBe(pose);
       act(() => {
         fireEvent.mouseLeave(outerBox);
       });
-      gyroscope.dispatch(10, 30);
-      expect(onRotationChange.mock.lastCall?.[0].rotateY).not.toBe(0);
+      expect(rotateY(root)).toBe(pose);
+      expect(root).toHaveAttribute('data-active');
+      gyroscope.dispatch(10, 20);
+      expect(rotateY(root)).toBe(10);
+      expect(onHoverChange.mock.calls).toEqual([[true]]);
       rerender(card(false));
       expect(onRotationChange).toHaveBeenLastCalledWith({
         rotateX: 0,
