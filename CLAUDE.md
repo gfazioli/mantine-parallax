@@ -33,7 +33,7 @@ Yarn workspaces monorepo with two workspaces: `package/` (npm package) and `docs
 - `ParallaxLayer.tsx` -- compound factory (`Parallax.Layer`, selector `layer`) with `depth`, `shift` (Tilt's meaning, clamped) and `z` (`translateZ`; any `z` switches `content` to `preserve-3d`). Consumes `ParallaxContext`.
 - `ParallaxContext.ts` -- rotation, transitions, `edgeAngle`, `getStyles` and `registerZLayer` for `Parallax.Layer`.
 - `Parallax.module.css` -- CSS modules (hashed with `hash-css-selector` via `me` prefix). The compositor paths (`lightMotion="transform"`, `glareType` spot/sheen) move an oversized `::before` with `translate`, never repaint a gradient.
-- `test-utils.ts` -- test helpers (excluded from the build): `getBoxes`, `stubRect`, `installFrameQueue`, `mockReducedMotion`, `installDeviceOrientation`, `switchableReducedMotion`, `renderStable`.
+- `test-utils.ts` -- test helpers (excluded from the build): `getBoxes`, `stubRect`, `installFrameQueue`, `mockReducedMotion`, `installDeviceOrientation`, `installTransitions`, `switchableReducedMotion`, `renderStable`.
 - `index.ts` -- public exports: `Parallax`, `ParallaxLayer`, `ParallaxProvider`, `useParallaxContext`, `useParallax` + all types.
 
 ### Build Pipeline

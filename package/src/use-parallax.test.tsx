@@ -514,10 +514,16 @@ describe('useParallax and the transitions of your own styles', () => {
   }
 
   it('starts only a transition that waits for its first frame', () => {
-    const waiting = { pending: true, playState: 'running', timeline: { currentTime: 1000 } };
+    const waiting = {
+      pending: true,
+      playState: 'running',
+      currentTime: 0,
+      timeline: { currentTime: 1000 },
+    };
     const untouched = [
       { ...waiting, transitionProperty: 'color', pending: false, startTime: 400 },
       { ...waiting, transitionProperty: 'color', playState: 'paused', startTime: null },
+      { ...waiting, transitionProperty: 'color', currentTime: 500, startTime: null },
       { ...waiting, transitionProperty: 'color', timeline: { currentTime: null }, startTime: null },
       { ...waiting, transitionProperty: 'color', timeline: null, startTime: null },
       { ...waiting, animationName: 'spin', startTime: null },
@@ -529,6 +535,23 @@ describe('useParallax and the transitions of your own styles', () => {
     move(getByTestId('card'));
     expect(transitions.last().startTime).toBe(1000);
     expect(untouched.map((animation) => animation.startTime)).toEqual(before);
+  });
+
+  it('starts them when only the pointer changes, with the rotation held at maxRotation', () => {
+    const transitions = installTransitions();
+    afterThis(transitions.restore);
+    const { getByTestId } = render(<Card maxRotation={2} />);
+    const card = getByTestId('card');
+    move(card);
+    const { transform } = card.style;
+    const count = transitions.calls.length;
+    act(() => {
+      fireEvent.mouseMove(card, { clientX: 180, clientY: 50 });
+    });
+    frames.flush();
+    expect(card.style.transform).toBe(transform);
+    expect(card).toHaveAttribute('data-pointer', '90 50');
+    expect(transitions.calls.length).toBeGreaterThan(count);
   });
 
   it('leaves the transitions to the browser outside WebKit', () => {

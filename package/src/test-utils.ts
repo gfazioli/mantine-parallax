@@ -142,6 +142,7 @@ export function installTransitions(others: object[] = []) {
     pending: true,
     playState: 'running',
     startTime: null as number | null,
+    currentTime: 0,
     timeline: { currentTime: 1000 },
   });
   let created = pending();
