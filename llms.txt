@@ -1,0 +1,1431 @@
+# @gfazioli/mantine-parallax
+
+> A Mantine component that allows you to create the famous Apple TV parallax effect.
+
+- Version: 4.1.2
+- Install: `npm install @gfazioli/mantine-parallax`
+- Import: `import { Parallax } from '@gfazioli/mantine-parallax';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-parallax/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^18.x || ^19.x, react-dom ^18.x || ^19.x
+- Documentation: https://gfazioli.github.io/mantine-parallax/
+- Source: https://github.com/gfazioli/mantine-parallax
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-parallax
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-parallax/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-parallax` by importing `@gfazioli/mantine-parallax/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-parallax/styles.layer.css';
+```
+
+## Comparison with Mantine core Tilt
+
+Since version 9.9, Mantine core ships a first-party [Tilt](https://mantine.dev/core/tilt/) component and a [useTilt](https://mantine.dev/hooks/use-tilt/) hook. The basics overlap — the card follows the pointer, returns to rest when the pointer leaves, layers shift by depth and a glare follows the pointer — but the two make different trade-offs.
+
+| Capability | Parallax | Core Tilt |
+| --- | --- | --- |
+| **Works with any Mantine 9**: Parallax needs @mantine/core and @mantine/hooks 9.0 or newer — Tilt and useTilt ship with 9.9 | Yes | No |
+| **The card itself is the component**: Both wrap the tilting element in a plain div. In Parallax, component, className, bg, padding and ref land on the tilting card, so the card can be a link or a button (w and h go to the wrapper). In Tilt they land on the untilted root, and the element that tilts is always a div | Yes | No |
+| **Light**: lightEffect paints a radial or linear gradient that follows the pointer, with lightColor (theme colors too), lightIntensity, lightSize, lightGradientAngle and lightOverlay; lightMotion='transform' moves it on the compositor and --parallax-light-rest-opacity hides it at rest — the closest thing in Tilt is its glare (below), a fixed white radial highlight with no options | Yes | No |
+| **Dynamic shadow**: shadowEffect moves a box-shadow against the rotation, with shadowColor (theme colors too), shadowBlur and shadowOffset; shadowElevation draws it below the card as elevation, with colors per color scheme | Yes | No |
+| **Background image parallax**: backgroundImage with backgroundParallax shifts the image as the card rotates, scaled by backgroundParallaxThreshold | Yes | No |
+| **Spring physics and custom easing**: springEffect swaps the CSS transition for a damped spring with overshoot (springStiffness 150, springDamping 12), and transitionEasing takes any CSS timing function — Tilt always eases with ease-out | Yes | No |
+| **Touch drag**: Dragging a finger across the card tilts it (touchEnabled, on by default). touchAction sets the card's touch-action: none by default, so a swipe that starts on the card does not scroll the page; pan-y lets a vertical swipe scroll it — Tilt reads the pointer from mouse events only | Yes | No |
+| **iOS motion permission**: With gyroscopeEnabled, Parallax asks iOS 13+ for motion access on the first tap — with Tilt, the app calls DeviceOrientationEvent.requestPermission() itself | Yes | No |
+| **Keyboard control**: keyboardEnabled makes the card focusable: the arrow keys tilt it by keyboardStep degrees (5 by default), the light and the glare follow, and Escape resets it; keyboardLabel and keyboardRoleDescription set its accessible name — Tilt does not react to the keyboard | Yes | No |
+| **Resting pose and scroll-driven tilt**: initialRotationX, initialRotationY, initialRotationZ, initialSkewX, initialSkewY and initialPerspective set the pose at rest; feed them from useWindowScroll to tilt the card as the page scrolls — Tilt rests flat | Yes | No |
+| **Hover zoom**: hoverScale scales the card while it is active, e.g. 1.05 | Yes | No |
+| **Inverted direction**: invertRotation brings the edge under the pointer toward the viewer instead of away — Tilt has no prop for it; the adjust functions of useTilt can invert the values in a component of your own | Yes | No |
+| **Rotation callback**: onRotationChange reports rotateX, rotateY and isHovering on every update — Tilt has no callback; useTilt returns the values to a component of your own | Yes | No |
+| **Disabled state**: disabled turns the effect off without unmounting the card — Tilt has no disabled prop | Yes | No |
+| **Pointer tilt**: Both rotate the card from the pointer position, the edge under the pointer moving away from the viewer. In Tilt, maxRotate is the angle at the edge (15° by default); in Parallax, threshold is the range across the card (40, so 20° at the edge) and maxRotation clamps any input | Yes | Yes |
+| **Follow the pointer across the page**: trackWindow in both: the card follows the pointer anywhere on the page, measured against the card and held at the edge angle beyond it. Parallax also takes trackWindow='viewport', measured against half the viewport, so the card turns gradually across the page. Tilt never resets while tracking; Parallax returns to rest when the pointer leaves the window, with resetOnLeave | Yes | Yes |
+| **Perspective**: perspective in both, 1000 by default: in a perspective() of the card's transform here, where a number is px and 10000 or more turns it off; a CSS perspective on the untilted root in Tilt | Yes | Yes |
+| **Perspective as any CSS value**: Both take a CSS string such as 40rem, 50vw or var(--card-perspective). Tilt turns numbers into rem, so they follow --mantine-scale; Parallax keeps numbers in px | Yes | Yes |
+| **Reset on leave**: resetOnLeave in both, true by default. Parallax returns to its resting pose, Tilt returns flat | Yes | Yes |
+| **Transition durations**: transitionDuration in both, with different meanings. In Tilt it times the moves (150 ms) and resetTransitionDuration the return (twice the moves). In Parallax it times the return (300 ms) and hoverTransitionDuration the moves (a third of the return, 100 ms); enterTransitionDuration, in Parallax only, softens the first move after the pointer enters | Yes | Yes |
+| **Separate return duration**: Both time the return independently of the moves: resetTransitionDuration in Tilt, transitionDuration in Parallax | Yes | Yes |
+| **Layers**: Tilt.Layer and Parallax.Layer, both with depth (1 by default) and both shifting toward the pointer. With shift they mean the same: depth × shift px at the edge, whatever the angle; Tilt's shift is 20 by default, while a Parallax.Layer without shift moves depth px per degree of rotation (20 px at the edge with the default threshold). Parallax.Layer also has z, which lifts the layer out of the card's plane, and Parallax keeps the older contentParallax prop | Yes | Yes |
+| **Layer in the Styles API**: Both layers have a layer selector, styled from the classNames of the parent or their own, and a typed ref | Yes | Yes |
+| **Glare**: withGlare in Tilt: a white radial highlight, visible at rest too. glareEffect in Parallax, faded in while the card is active: glareType band (a band that turns with the pointer), spot (a radial highlight that follows it) or sheen (a narrow highlight that slides with the rotation), with glareColor (theme colors too), glareMaxOpacity, glareSize and glareOverlay. Both restyle it through the ::before of the glare selector (spot and sheen in Parallax) | Yes | Yes |
+| **Device orientation**: Parallax: opt-in with gyroscopeEnabled, measured from how the device was held at the first reading and scaled by gyroscopeSensitivity. Tilt: always on where the browser sends orientation events, mapped from the absolute beta and gamma angles, and from the first reading on it no longer follows the mouse | Yes | Yes |
+| **Reduced motion**: Both ignore the pointer and the device with prefers-reduced-motion: reduce. Parallax also drops its transitions, but a resting pose you drive from scroll still follows it, and reducedMotionFeedback lets the card answer hover, touch and focus without moving | Yes | Yes |
+| **Steady target for your own handlers**: Both offer a hover target that does not tilt. Tilt puts your props (onMouseEnter, onClick, ref) on its untilted root and rotates an inner element. Parallax calls onHoverChange from its untilted wrapper; your other handlers, className and ref stay on the tilting card | Yes | Yes |
+| **Styles API**: Both: classNames, styles, vars, radius, unstyled, mod and theme default props. Selectors wrapper, root, content, light, glare and layer here, with variables for the radius, the durations, the glare, the shadow and the light, the live --parallax-pointer-x, --parallax-pointer-y, --parallax-ratio-x and --parallax-ratio-y, and data-active, data-light, data-glare, data-shadow, data-disabled and data-track-window on the card; root, content, glare and layer in Tilt, with --tilt-perspective and --tilt-radius, and data-track-window and data-glare on its root. The content of Tilt, the element that rotates, matches the root of Parallax, and the root of Tilt its wrapper | Yes | Yes |
+| **attributes prop**: Both pass attributes to their inner elements by selector, e.g. a data-testid on content or aria-hidden on a decorative layer | Yes | Yes |
+| **Headless hook**: useTilt in @mantine/hooks returns roll, tilt and the input source for any element, with adjust functions per source. useParallax returns rotateX, rotateY, isActive, the input source and the pointer position, with the inputs of Parallax: pointer, touch, keys, gyroscope and window tracking | Yes | Yes |
+
+**When to use which.** Reach for the core `Tilt` for a plain hover tilt with a glare and a few layers, with nothing extra to install. Reach for `Parallax` when the tilt is part of a look — light, a moving shadow, a background that shifts, layers that float above the card, spring motion — when it has to answer a finger or the keyboard, or has to ask iOS for motion access itself, when the card itself is a link or a button, or when your app runs a Mantine 9 release older than 9.9.
+
+### Moving from Tilt
+
+- `maxRotate={n}` → `threshold={2 * n}`: Parallax's threshold is the full swing across the card, so the angle at the edge is half of it. Tilt's default of 15° is `threshold={30}`; Parallax's own default, 40, tilts 20°.
+- `perspective` → `perspective`: both take a CSS string such as `'40rem'`; a number is px in Parallax, rem in Tilt.
+- Tilt's `transitionDuration` → `hoverTransitionDuration`, and `resetTransitionDuration` → `transitionDuration`. Tilt's defaults, 150 ms moves and a 300 ms return, are `hoverTransitionDuration={150}` with Parallax's default `transitionDuration` of 300.
+- `trackWindow` → `trackWindow`. Parallax returns to rest when the pointer leaves the window; `resetOnLeave={false}` keeps the last pose, as Tilt does.
+- `withGlare` → `glareEffect glareType="spot"`. Tilt's glare is visible at rest; Parallax's fades in while the card is active.
+- `resetOnLeave` and `radius` keep their names.
+- `<Tilt.Layer depth={d} shift={s}>` → `<Parallax.Layer depth={d} shift={s}>`. Tilt's `shift` is 20 by default, so `<Tilt.Layer depth={d}>` is `<Parallax.Layer depth={d} shift={20}>`.
+- `classNames={{ content: '…' }}` → `classNames={{ root: '…' }}`, and Tilt's `root` → `wrapper`: the element that rotates is Tilt's `content` and Parallax's `root`.
+- Tilt is `inline-block` and shrinks to its content; Parallax fills the width of its container, so set `w` on it.
+- Device orientation: Tilt follows it always, Parallax only with `gyroscopeEnabled`. Tilt reaches the edge angle at 45° of device tilt, so `gyroscopeSensitivity={n / 45}` with `maxRotation={n}` comes close, and its front-to-back direction is the opposite of Parallax's (`invertRotation` flips both axes).
+- Hover: `onMouseEnter` and `onMouseLeave` on Tilt → `onHoverChange` on Parallax. Other handlers, `className` and `ref` move from Tilt's untilted root to the tilting card (see "The card itself is the component" above).
+- Touch: Parallax tilts on a finger drag and sets `touch-action: none` on the card, so a swipe that starts on it does not scroll the page. `touchAction="pan-y"` lets a vertical swipe scroll it; `touchEnabled={false}` keeps Tilt's behaviour.
+- `useTilt` → `useParallax`, which returns the rotation in degrees (`rotateX`, `rotateY`) rather than ratios.
+
+## Usage
+
+`Parallax` tilts its content in 3D toward the pointer, like an Apple TV card.
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Box, Center, Stack, Text } from '@mantine/core';
+
+// Every color is a Mantine token, so the poster is the same in both color schemes.
+// color-mix() with dark.9 makes the deep tones the default palette does not have.
+const poster = {
+  sky: 'linear-gradient(180deg, color-mix(in srgb, var(--mantine-color-indigo-9), var(--mantine-color-dark-9) 45%) 0%, var(--mantine-color-violet-7) 36%, var(--mantine-color-pink-5) 60%, var(--mantine-color-orange-4) 76%)',
+  sun: 'linear-gradient(180deg, var(--mantine-color-yellow-2), var(--mantine-color-orange-4))',
+  sunGlow: '0 0 44px 8px color-mix(in srgb, var(--mantine-color-orange-4) 60%, transparent)',
+  farRidge: 'var(--mantine-color-grape-9)',
+  midRidge: 'color-mix(in srgb, var(--mantine-color-violet-9), var(--mantine-color-dark-9) 40%)',
+  nearRidge: 'color-mix(in srgb, var(--mantine-color-indigo-9), var(--mantine-color-dark-9) 70%)',
+  rim: 'inset 0 0 0 1px color-mix(in srgb, var(--mantine-color-white) 14%, transparent), inset 0 1px 0 color-mix(in srgb, var(--mantine-color-white) 24%, transparent)',
+};
+
+// A scene layer bleeds 12px past the card on every side, so its travel never uncovers an edge
+const scene = { pos: 'absolute', inset: -12 } as const;
+const drawing = {
+  viewBox: '-12 -12 288 396',
+  width: '100%',
+  height: '100%',
+  preserveAspectRatio: 'none',
+  display: 'block',
+  'aria-hidden': true,
+} as const;
+
+function Demo() {
+  return (
+    <Center w="100%" h={460}>
+      <Parallax
+        w={264}
+        h={372}
+        radius="lg"
+        threshold={24}
+        hoverScale={1.02}
+        springEffect
+        springStiffness={170}
+        springDamping={14}
+        glareEffect
+        glareType="sheen"
+        glareColor="white"
+        glareMaxOpacity={0.3}
+        shadowEffect
+        shadowElevation={14}
+      >
+        {/* The scene stays inside the card: this box clips it, so its layers use shift */}
+        <Box pos="absolute" inset={0} bdrs="lg" bg={poster.sky} style={{ overflow: 'hidden' }}>
+          <Parallax.Layer shift={-8} {...scene}>
+            <svg {...drawing}>
+              <g fill="var(--mantine-color-white)">
+                <circle cx="214" cy="34" r="1.4" opacity="0.9" />
+                <circle cx="238" cy="78" r="1" opacity="0.7" />
+                <circle cx="176" cy="96" r="1.2" opacity="0.8" />
+                <circle cx="128" cy="124" r="1" opacity="0.6" />
+                <circle cx="44" cy="132" r="1.4" opacity="0.8" />
+                <circle cx="78" cy="168" r="1" opacity="0.5" />
+                <circle cx="246" cy="138" r="1.2" opacity="0.6" />
+                <circle cx="22" cy="196" r="1" opacity="0.5" />
+              </g>
+            </svg>
+            <Box
+              pos="absolute"
+              left={166}
+              top={176}
+              w={72}
+              h={72}
+              bdrs="50%"
+              bg={poster.sun}
+              style={{ boxShadow: poster.sunGlow }}
+            />
+          </Parallax.Layer>
+          <Parallax.Layer shift={-3} {...scene}>
+            <svg {...drawing}>
+              <path
+                fill={poster.farRidge}
+                d="M-12 384V246l34-26 26 18 38-40 34 34 30-18 38 30 38-36 26 20 24-12v168z"
+              />
+            </svg>
+          </Parallax.Layer>
+          <Parallax.Layer shift={3} {...scene}>
+            <svg {...drawing}>
+              <path
+                fill={poster.midRidge}
+                d="M-12 384V280l42-28 32 24 42-36 36 40 36-22 38 30 36-28 26 16v108z"
+              />
+            </svg>
+          </Parallax.Layer>
+          <Parallax.Layer shift={8} {...scene}>
+            <svg {...drawing}>
+              <path
+                fill={poster.nearRidge}
+                d="M-12 384v-70q72-26 142-4t146-10v84zM34 312l10-40 10 38zM56 308l7-26 7 26zM214 322l8-42 8 42zM232 320l11-54 11 54z"
+              />
+            </svg>
+          </Parallax.Layer>
+          <Box pos="absolute" inset={0} bdrs="lg" style={{ boxShadow: poster.rim }} />
+        </Box>
+
+        {/* The text floats in front of the card: a layer with z cannot be clipped */}
+        <Parallax.Layer depth={0} z={40} pos="absolute" inset={0} p="lg" c="white">
+          <Stack h="100%" justify="space-between" gap={0}>
+            <div>
+              <Text fz="xs" fw={700} tt="uppercase" lts={1.2} c="indigo.1">
+                Mantine extension
+              </Text>
+              <Text fz={40} fw={800} lh={1.1} lts={-0.5}>
+                Parallax
+              </Text>
+            </div>
+            <Text fz="sm" fw={500}>
+              Hover or drag the card
+            </Text>
+          </Stack>
+        </Parallax.Layer>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+Wrap any element and give the card a width with `w` (and a height with `h`, if it needs one): these two size the untilted wrapper that receives the pointer, so the card and its hover area stay the same. Other size props, such as `maw`, apply to the tilting card only; for a card that shrinks on small screens, give `w` a responsive value:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center h={300}>
+      <Parallax w={{ base: '100%', xs: 320 }}>
+        <Paper shadow="md" radius="lg" p="xl" withBorder>
+          <Title order={3}>Parallax</Title>
+          <Text c="dimmed" mt="xs">
+            The card tilts toward the pointer. Hover it to see the effect.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`threshold` is the full swing in degrees: the card turns ±threshold / 2 at its edges, so the default 40 tilts it 20°. Coming from Mantine's Tilt, `maxRotate={n}` is `threshold={2 * n}`. `maxRotation` clamps instead: the card stops turning in the outer part of its surface, while `threshold` scales the whole swing. `perspective` takes a number of px (10000 or more turns it off) or any CSS value, such as `'40rem'` or `'var(--card-perspective)'`. `hoverScale` zooms the card while it is active, `resetOnLeave={false}` keeps the last pose when the pointer leaves, `invertRotation` tilts the card away from the pointer and `disabled` turns the effect off.
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center w="100%" h={480}>
+      <Parallax w={{ base: '100%', xs: 400 }} radius="md">
+        <Card shadow="sm" padding="lg" radius="md" withBorder>
+          <Card.Section>
+            <Image
+              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
+              height={160}
+              alt="Norway"
+            />
+          </Card.Section>
+
+          <Group justify="space-between" mt="md" mb="xs">
+            <Text fw={500}>Norway Fjord Adventures</Text>
+            <Badge color="pink">On Sale</Badge>
+          </Group>
+
+          <Text size="sm" c="dimmed">
+            With Fjord Tours you can explore more of the magical fjord
+            landscapes with tours and activities on and around the fjords of
+            Norway
+          </Text>
+
+          <Button color="blue" fullWidth mt="md" radius="md">
+            Book classic tour now
+          </Button>
+        </Card>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+## Video tutorial
+
+[Add a 3D tilt card to your page](https://www.youtube.com/watch?v=rxMm0lDQXyY): Install Parallax and wrap a Mantine Card, split its picture into layers with shift and float the words above it with z, add a glare and a shadow that follow the tilt, let it spring back to rest with springEffect, and set touchAction to pan-y so a swipe that starts on the card still scrolls the page.
+
+## Layers
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center h={360}>
+      <Parallax
+        w={{ base: '100%', xs: 340 }}
+        h={260}
+        p="xl"
+        radius="lg"
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Parallax.Layer depth={0.25}>
+          <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+            Depth 0.25
+          </Text>
+        </Parallax.Layer>
+        <Parallax.Layer depth={0.5}>
+          <Title order={3} mt="xs">
+            Parallax layers
+          </Title>
+        </Parallax.Layer>
+        <Parallax.Layer depth={0.8}>
+          <Text c="dimmed" mt="sm">
+            Each layer moves at its own speed, set by its depth.
+          </Text>
+        </Parallax.Layer>
+        <Parallax.Layer depth={1.2}>
+          <Text c="blue" mt="lg" size="xl" fw={900}>
+            Hover me
+          </Text>
+        </Parallax.Layer>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`Parallax.Layer` moves part of the content with the tilt, and a higher `depth` moves it further. Without `shift`, a layer moves `depth` px per degree of rotation: with the default `threshold` of 40, depth 1 moves 20 px at the edge, so the four layers above move 5, 10, 16 and 24 px.
+
+Layers are part of the Styles API through the `layer` selector: `classNames={{ layer: … }}` on `Parallax` styles every layer, `classNames` on a layer styles that layer, and `attributes` reaches them too.
+
+### Shift and z
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Box, Center, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center h={460}>
+      <Parallax w={{ base: '100%', xs: 300 }} h={380} radius="lg" threshold={24}>
+        {/* The scene moves on shift, inside a box that clips it to the card */}
+        <Box pos="absolute" inset={0} style={{ overflow: 'hidden', borderRadius: 'var(--parallax-radius)' }}>
+          <Parallax.Layer
+            shift={20}
+            depth={0.2}
+            pos="absolute"
+            inset={-24}
+            bg="linear-gradient(180deg, var(--mantine-color-indigo-9), var(--mantine-color-violet-7) 60%, var(--mantine-color-orange-4))"
+          />
+          <Parallax.Layer
+            shift={20}
+            depth={0.5}
+            pos="absolute"
+            top={64}
+            left="calc(50% - 40px)"
+            w={80}
+            h={80}
+            bg="radial-gradient(circle, var(--mantine-color-yellow-1), var(--mantine-color-orange-5))"
+            style={{ borderRadius: '50%' }}
+          />
+          <Parallax.Layer shift={20} depth={0.8} pos="absolute" left={-24} right={-24} bottom={40}>
+            <svg viewBox="0 0 340 120" width="100%" height={120} preserveAspectRatio="none" style={{ display: 'block' }}>
+              <path
+                d="M0 120 L0 70 L50 35 L95 65 L150 15 L205 60 L255 30 L300 55 L340 40 L340 120 Z"
+                style={{ fill: 'var(--mantine-color-violet-9)' }}
+              />
+            </svg>
+          </Parallax.Layer>
+          <Parallax.Layer shift={20} depth={1.2} pos="absolute" left={-24} right={-24} bottom={-24}>
+            <svg viewBox="0 0 340 150" width="100%" height={150} preserveAspectRatio="none" style={{ display: 'block' }}>
+              <path
+                d="M0 150 L0 60 L70 25 L130 70 L195 20 L260 65 L340 35 L340 150 Z"
+                style={{ fill: 'var(--mantine-color-dark-8)' }}
+              />
+            </svg>
+          </Parallax.Layer>
+        </Box>
+
+        {/* The text floats 60 px in front of the card, outside the clipping box */}
+        <Parallax.Layer depth={0} z={60} pos="absolute" left={0} right={0} bottom={0} p="xl">
+          <Title order={3} c="white">
+            Above the card
+          </Title>
+          <Text c="white" size="sm">
+            The scene moves on shift; this text floats in front of the card on z.
+          </Text>
+        </Parallax.Layer>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`shift` bounds the travel: the layer moves `depth × shift` px at the card's edge and no further, whatever the `threshold`, with the same meaning as `shift` on Mantine's `Tilt.Layer`. `z` lifts a layer out of the card's plane by that many px, so it floats in front of the card as it tilts. Perspective alone already moves a lifted layer toward the pointer, so give it `depth={0}` unless you want it to travel further.
+
+A layer always carries a transform, so it is the containing block of its absolutely positioned children: to fill the card, position the layer itself, `<Parallax.Layer shift={20} pos="absolute" inset={0}>`.
+
+A layer with `z` cannot be clipped by the card: `overflow` other than `visible`, `opacity` below 1, `filter` or `mask` on any element between the layer and the card flattens it. Put the layers that must stay inside the card on `shift`, in a box that clips them, and the layers that pop out on `z`, outside that box, as the demo does.
+
+## Glare and light
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Stack, Text, Title } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={400}>
+      <Parallax
+        glareType="spot"
+        lightEffect
+        w={{ base: '100%', xs: 320 }}
+        h={280}
+        p="xl"
+        radius="lg"
+        threshold={24}
+        glareEffect
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bg="linear-gradient(135deg, var(--mantine-color-indigo-6), var(--mantine-color-grape-6))"
+      >
+        <Stack justify="flex-end" h="100%" gap={4}>
+          <Title order={3} c="white">
+            Glare and light
+          </Title>
+          <Text c="white" size="sm">
+            Switch the glare type and move the pointer across the card.
+          </Text>
+        </Stack>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`glareEffect` adds a reflection that fades in while the card is active. `glareType` sets its shape: `'band'`, the default, is a band through the centre that turns with the pointer; `'spot'` is a radial highlight that follows the pointer; `'sheen'` is a narrow highlight at a fixed angle that slides with the rotation. Spot and sheen are drawn once and move on the compositor. Tune the glare with `glareColor`, `glareMaxOpacity`, `glareSize` and `glareOverlay` (above or behind the content).
+
+`lightEffect` paints a radial or linear gradient that follows the pointer, with `lightColor`, `lightIntensity`, `lightSize`, `lightGradientType`, `lightGradientAngle`, and `lightOverlay` to draw it above the content instead of behind it. With `lightMotion="transform"` the light is drawn once and moved on the compositor, so it glides back to the centre on leave; a radial light then keeps one size instead of growing toward the corners. The `--parallax-light-rest-opacity` variable sets the light's opacity at rest: `1` by default, `0` hides it until the card is active. The demos on this page use both.
+
+### Custom glare
+
+`Demo.tsx`:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Stack, Text, Title } from '@mantine/core';
+import classes from './Demo.module.css';
+
+function Demo() {
+  return (
+    <Center h={340}>
+      <Parallax
+        w={{ base: '100%', xs: 320 }}
+        h={220}
+        p="xl"
+        radius="lg"
+        threshold={24}
+        glareEffect
+        glareType="spot"
+        glareMaxOpacity={0.9}
+        classNames={{ glare: classes.glare }}
+        bg="linear-gradient(160deg, var(--mantine-color-dark-5), var(--mantine-color-dark-9))"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Stack justify="flex-end" h="100%" gap={4}>
+          <Title order={3} c="white">
+            Custom glare
+          </Title>
+          <Text c="white" size="sm">
+            A warm spot over a holographic foil, drawn by your own CSS.
+          </Text>
+        </Stack>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`Demo.module.css`:
+
+```scss
+/* The spot glare is the ::before of the glare selector: keep [data-type='spot'] to match the default rule */
+.glare[data-type='spot']::before {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 244 214 / 0.7), rgb(255 244 214 / 0) 18%),
+    conic-gradient(
+      from 0deg at 50% 50%,
+      rgb(255 92 168 / 0.22),
+      rgb(92 200 255 / 0.22),
+      rgb(140 255 160 / 0.22),
+      rgb(255 224 102 / 0.22),
+      rgb(255 92 168 / 0.22)
+    );
+}
+```
+
+The spot and the sheen are the `::before` of the `glare` selector. Pass a class with `classNames` to draw your own picture there; keep `[data-type='spot']` (or `'sheen'`) in the selector so your rule matches the specificity of the default one. The glare keeps its motion and its fade.
+
+## Shadow
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center w="100%" h={380}>
+      <Parallax shadowEffect shadowElevation={14} w={{ base: '100%', xs: 320 }} radius="lg" threshold={24}>
+        <Paper radius="lg" p="xl">
+          <Title order={3}>Elevation</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            The shadow sits below the card, follows the tilt and deepens
+            while you hover.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`shadowEffect` adds a shadow that moves against the rotation. Set `shadowElevation`, in px, to draw it as elevation: a key shadow below the card that follows the tilt and deepens while the card is active, plus a small ambient shadow, with colors that read in both color schemes (`--parallax-shadow-color` and `--parallax-shadow-ambient`). Without it, `shadowEffect` draws one shadow around the card. `shadowColor`, `shadowBlur` and `shadowOffset` tune both.
+
+### Rim light on dark pages
+
+`Demo.tsx`:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+import classes from './Demo.module.css';
+
+function Demo() {
+  return (
+    <Center h={380}>
+      <Parallax
+        w={{ base: '100%', xs: 320 }}
+        radius="lg"
+        threshold={24}
+        shadowEffect
+        shadowElevation={14}
+      >
+        <Paper radius="lg" p="xl" className={classes.surface}>
+          <Title order={3}>Rim light</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            In the dark color scheme a thin inner highlight draws the edge of
+            the card.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`Demo.module.css`:
+
+```scss
+/* A rim light for dark pages: a thin inner highlight on the card's surface */
+.surface {
+  @mixin dark {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+}
+```
+
+On a dark page, a card the color of the page has no visible edge, and a shadow alone does not draw one. A thin inner highlight on the card's surface does. It is a recipe, not a default: add it for the dark color scheme only (`@mixin dark` comes from `postcss-preset-mantine`).
+
+## Spring
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Card, Center, Text, Title } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={420}>
+      <Parallax
+        springEffect
+        springStiffness={170}
+        springDamping={14}
+        lightEffect
+        shadowEffect
+        w={{ base: '100%', xs: 320 }}
+        radius="lg"
+        lightOverlay
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
+        <Card radius="lg" padding="lg" withBorder>
+          <Card.Section
+            h={140}
+            bg="linear-gradient(135deg, var(--mantine-color-teal-5), var(--mantine-color-blue-7))"
+          />
+          <Title order={3} mt="md">
+            Spring physics
+          </Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Sweep the pointer across the card, then leave it: it settles with
+            a little overshoot.
+          </Text>
+        </Card>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`springEffect` replaces the CSS transitions with a damped spring, for the pointer, the keys and the return to rest. `springStiffness` (default 150) sets how quickly the card reacts and `springDamping` (default 12) how quickly it settles; the demo starts at 170 and 14. Lower the damping for more bounce. It works with the light, the glare, the shadow and `Parallax.Layer`.
+
+## Initial pose and skew
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Badge, Button, Card, Center, Group, Image, Text } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={500} style={{ overflowX: 'clip' }}>
+      <Parallax
+        initialPerspective={10000}
+        initialRotationX={60}
+        initialSkewX={-30}
+        initialSkewY={30}
+        lightEffect
+        lightOverlay
+        lightIntensity={0.1}
+        lightColor="rgba(255, 255, 255, .5)"
+        w={{ base: '100%', xs: 400 }}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+      >
+        <Card shadow="sm" padding="lg" radius="md" withBorder>
+          <Card.Section>
+            <Image
+              src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
+              height={160}
+              alt="Norway"
+            />
+          </Card.Section>
+
+          <Group justify="space-between" mt="md" mb="xs">
+            <Text fw={500}>Norway Fjord Adventures</Text>
+            <Badge color="pink">On Sale</Badge>
+          </Group>
+
+          <Text size="sm" c="dimmed">
+            With Fjord Tours you can explore more of the magical fjord
+            landscapes with tours and activities on and around the fjords of
+            Norway
+          </Text>
+
+          <Button color="blue" fullWidth mt="md" radius="md">
+            Book classic tour now
+          </Button>
+        </Card>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`initialRotationX`, `initialRotationY`, `initialRotationZ`, `initialSkewX`, `initialSkewY` and `initialPerspective` set the pose at rest, and the card returns to it when the pointer leaves. `initialPerspective` takes a number of px (10000 or more turns it off) or any CSS value.
+
+### Example: Presentation
+
+`Demo.tsx`:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Stack } from '@mantine/core';
+import { PresentationCard } from './PresentationCard';
+
+function Demo() {
+  const presentationProps = {
+    initialRotationX: 60,
+    initialSkewX: -30,
+    initialSkewY: 30,
+    initialPerspective: 10000,
+    disabled: true,
+  };
+
+  return (
+    <Stack w="100%" h={500} align="center" style={{ overflowX: 'clip' }}>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 160 }}>
+        <PresentationCard imgIndex={1} />
+      </Parallax>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 80 }}>
+        <PresentationCard imgIndex={2} />
+      </Parallax>
+      <Parallax w={{ base: '100%', xs: 400 }} {...presentationProps} style={{ position: 'absolute', top: 0 }}>
+        <PresentationCard imgIndex={3} />
+      </Parallax>
+    </Stack>
+  );
+}
+```
+
+`PresentationCard.tsx`:
+
+```tsx
+import { Badge, Button, Card, Group, Image, Text } from '@mantine/core';
+
+export function PresentationCard({ imgIndex = 1 }: { imgIndex?: number }) {
+  const img = `https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-${imgIndex}.png`;
+
+  return (
+    <Card
+      shadow="xl"
+      padding="lg"
+      radius="md"
+      withBorder
+      style={{
+        boxShadow: '12px 6px 6px 6px rgba(0, 0, 0, 0.3)',
+      }}
+    >
+      <Card.Section>
+        <Image
+          src={img}
+          height={160}
+          alt="Norway"
+        />
+      </Card.Section>
+
+      <Group justify="space-between" mt="md" mb="xs">
+        <Text fw={500}>Norway Fjord Adventures</Text>
+        <Badge color="pink">On Sale</Badge>
+      </Group>
+
+      <Text size="sm" c="dimmed">
+        With Fjord Tours you can explore more of the magical fjord landscapes with tours and
+        activities on and around the fjords of Norway
+      </Text>
+
+      <Button color="blue" fullWidth mt="md" radius="md">
+        Book classic tour now
+      </Button>
+    </Card>
+  );
+}
+```
+
+Three disabled cards with the same resting pose and skew make an isometric stack.
+
+## Scroll
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+import { clamp, useViewportSize, useWindowScroll } from '@mantine/hooks';
+
+function Demo() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scroll] = useWindowScroll();
+  const { height } = useViewportSize();
+  const [rotationX, setRotationX] = useState(0);
+
+  // The card lies flat in the middle of the window and leans as it moves away from it, on every
+  // scroll and every resize
+  useEffect(() => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) {
+      const offset = rect.top + rect.height / 2 - window.innerHeight / 2;
+      setRotationX(clamp(offset / 8, -50, 50));
+    }
+  }, [scroll.y, height]);
+
+  return (
+    <Center ref={ref} h={400}>
+      <Parallax w={{ base: '100%', xs: 320 }} radius="lg" initialRotationX={rotationX}>
+        <Paper shadow="md" radius="lg" p="xl" withBorder>
+          <Title order={3}>Scroll</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Scroll the page: the card lies flat in the middle of the window
+            and leans as it moves away from it.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+The resting pose can follow the page. The demo measures the card's distance from the middle of the window on every scroll (`useWindowScroll` from `@mantine/hooks`) and passes it to `initialRotationX`.
+
+## Background
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={400}>
+      <Parallax
+        lightEffect
+        lightIntensity={0.1}
+        lightColor="rgba(255, 255, 255, .5)"
+        lightGradientType="linear"
+        lightGradientAngle={-120}
+        backgroundParallax
+        w={{ base: '100%', xs: 400 }}
+        h={300}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
+      />
+    </Center>
+  );
+}
+```
+
+`backgroundImage` puts an image on the card, and `backgroundParallax` shifts it as the card tilts, scaled by `backgroundParallaxThreshold`.
+
+## Touch, gyroscope and keyboard
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, SimpleGrid, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <SimpleGrid cols={{ base: 1, xs: 3 }} py="xl">
+      <Parallax
+        h={140}
+        radius="lg"
+        threshold={24}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Center h="100%" p="md">
+          <Text fw={600} ta="center">
+            Drag
+          </Text>
+        </Center>
+      </Parallax>
+
+      <Parallax
+        h={140}
+        radius="lg"
+        threshold={24}
+        gyroscopeEnabled
+        touchEnabled={false}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Center h="100%" p="md">
+          <Text fw={600} ta="center">
+            Tilt your phone
+          </Text>
+        </Center>
+      </Parallax>
+
+      <Parallax
+        h={140}
+        radius="lg"
+        threshold={24}
+        keyboardEnabled
+        touchEnabled={false}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Center h="100%" p="md">
+          <Text fw={600} ta="center">
+            Tab here, then arrow keys
+          </Text>
+        </Center>
+      </Parallax>
+    </SimpleGrid>
+  );
+}
+```
+
+Touch is on by default: a finger dragged across the card tilts it, and `touchEnabled={false}` turns it off. `touchAction` sets the card's `touch-action`, `'none'` by default, so a swipe that starts on the card does not scroll the page. In a grid or a list of cards, set `touchAction="pan-y"`: a horizontal drag tilts the card and a vertical swipe scrolls the page.
+
+`gyroscopeEnabled` tilts the card with the device, measured from how it was held at the first reading and scaled by `gyroscopeSensitivity` (default 1). On iOS 13+ the card asks for motion access on the first tap. While the sensor drives the card, a pointer or a focus that leaves gives it back to the sensor instead of resting it.
+
+`keyboardEnabled` makes the card's wrapper focusable, with `tabIndex`, `role="group"`, `aria-roledescription` and `aria-label`. The arrow keys tilt the card by `keyboardStep` degrees (default 5), the light and the glare follow, and Escape resets it. `keyboardLabel` and `keyboardRoleDescription` replace the English defaults of the accessible name and the role description. It works with `springEffect`.
+
+### Focus ring
+
+`Demo.tsx`:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Text } from '@mantine/core';
+import classes from './Demo.module.css';
+
+function Demo() {
+  return (
+    <Center h={280}>
+      <Parallax
+        w={{ base: '100%', xs: 320 }}
+        h={180}
+        radius="lg"
+        threshold={24}
+        keyboardEnabled
+        keyboardLabel="Product card. Use the arrow keys to tilt it, Escape to reset it."
+        keyboardRoleDescription="tilting card"
+        classNames={{ wrapper: classes.wrapper, root: classes.root }}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Center h="100%" p="md">
+          <Text fw={600} ta="center">
+            Tab here, then arrow keys
+          </Text>
+        </Center>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`Demo.module.css`:
+
+```scss
+/* The wrapper takes the focus and never tilts: hide its ring and draw one on the card */
+.wrapper:focus-visible {
+  outline: none;
+}
+
+.wrapper:focus-visible > .root {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: calc(0.125rem * var(--mantine-scale));
+}
+```
+
+Parallax does not draw a focus ring. The focusable element is the untilted wrapper, so the browser draws its own ring as a flat rectangle around the tilting card. To draw the ring on the card, with the values of Mantine's own focus ring, style the `wrapper` selector as the demo does.
+
+## Follow the pointer across the page
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Code, SimpleGrid, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xl" py="xl">
+      <Parallax
+        trackWindow
+        h={180}
+        radius="lg"
+        threshold={24}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Stack justify="center" align="center" h="100%" p="md" gap="xs">
+          <Code>trackWindow</Code>
+          <Text size="sm" ta="center">
+            Reaches the edge angle as soon as the pointer leaves the card
+          </Text>
+        </Stack>
+      </Parallax>
+
+      <Parallax
+        trackWindow="viewport"
+        h={180}
+        radius="lg"
+        threshold={24}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Stack justify="center" align="center" h="100%" p="md" gap="xs">
+          <Code>trackWindow="viewport"</Code>
+          <Text size="sm" ta="center">
+            Turns gradually as the pointer crosses the page
+          </Text>
+        </Stack>
+      </Parallax>
+    </SimpleGrid>
+  );
+}
+```
+
+`trackWindow` follows the pointer anywhere on the page, not only over the card. `true` measures the pointer against the card's size and holds the edge angle beyond it, as Mantine's Tilt does; `'viewport'` measures it against half the viewport, so the card turns gradually across the page. While tracking, the light and the glare follow the pointer, `hoverScale` applies only over the card, and the card returns to rest when the pointer leaves the window (with `resetOnLeave`).
+
+## Transitions
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Paper, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center w="100%" h={340}>
+      <Parallax transitionDuration={600} hoverTransitionDuration={80} enterTransitionDuration={250} w={{ base: '100%', xs: 320 }}>
+        <Paper shadow="md" radius="lg" p="xl" withBorder>
+          <Title order={3}>Transitions</Title>
+          <Text size="sm" c="dimmed" mt="xs">
+            Enter from an edge, move around, then leave: three durations, one
+            for each.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`transitionDuration` (default 300 ms) times the return to rest. `hoverTransitionDuration` times the moves while the card is active (the card, the layers, the `contentParallax` children, the light with `lightMotion="transform"` and the `spot` and `sheen` glare); it defaults to a third of `transitionDuration`, and `0` follows the pointer with no transition. With `trackWindow`, a pointer outside the card moves it with `transitionDuration` instead, so the card glides toward a pointer far away rather than jumping. `enterTransitionDuration` gives the first move after the card becomes active its own, longer duration, so a pointer that enters near an edge does not snap the card to the edge angle; try 250. It has no effect with `springEffect`. `transitionEasing` (default `'ease-out'`) takes any CSS timing function.
+
+## Tracking hover
+
+Use `onHoverChange` to know when the card is active. It is called from the untilted wrapper, on pointer enter and leave, touch, keyboard focus and blur, the gyroscope and window tracking, and never on mount. `onMouseEnter` and `onMouseLeave` land on the tilting card instead, which can move out from under a still pointer near the edge that tilts away and fire a leave. Other handlers, such as `onClick`, stay on the tilting card.
+
+```tsx
+<Parallax onHoverChange={(hovering) => setHighlighted(hovering)}>{/* content */}</Parallax>
+```
+
+## onRotationChange
+
+```tsx
+import { useState } from 'react';
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Badge, Card, Center, Code, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const [info, setInfo] = useState({ rotateX: 0, rotateY: 0, isHovering: false });
+
+  return (
+    <Stack align="center" gap="md">
+      <Center w="100%" h={260}>
+        <Parallax
+          w={{ base: '100%', xs: 300 }}
+          radius="md"
+          lightEffect
+          lightOverlay
+          lightMotion="transform"
+          style={{ '--parallax-light-rest-opacity': 0 }}
+          onRotationChange={setInfo}
+        >
+          <Card shadow="sm" padding="lg" radius="md" withBorder>
+            <Text fw={500}>Hover this card</Text>
+            <Text size="sm" c="dimmed">
+              The rotation values are displayed below in real time.
+            </Text>
+          </Card>
+        </Parallax>
+      </Center>
+      <Group>
+        <Badge color={info.isHovering ? 'green' : 'gray'} variant="filled">
+          {info.isHovering ? 'Hovering' : 'Idle'}
+        </Badge>
+        <Code>
+          X: {info.rotateX.toFixed(1)}° Y: {info.rotateY.toFixed(1)}°
+        </Code>
+      </Group>
+    </Stack>
+  );
+}
+```
+
+`onRotationChange` receives `{ rotateX, rotateY, isHovering }` on every rotation update. Use it to drive other parts of the page from the tilt.
+
+## Live CSS variables
+
+`Demo.tsx`:
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Group } from '@mantine/core';
+import classes from './Demo.module.css';
+
+function Demo() {
+  return (
+    <Center h={300}>
+      <Parallax
+        w={{ base: '100%', xs: 320 }}
+        h={200}
+        radius="lg"
+        threshold={24}
+        className={classes.card}
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Center h="100%">
+          <Group gap="lg">
+            <div className={classes.eye}>
+              <div className={classes.pupil} />
+            </div>
+            <div className={classes.eye}>
+              <div className={classes.pupil} />
+            </div>
+          </Group>
+        </Center>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`Demo.module.css`:
+
+```scss
+.eye {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  background: var(--mantine-color-white);
+}
+
+/* The card writes --parallax-ratio-x and -y, from -1 to 1, pointing toward the pointer */
+.pupil {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mantine-color-dark-9);
+  transform: translate(
+    calc(var(--parallax-ratio-x, 0) * 16px),
+    calc(var(--parallax-ratio-y, 0) * 16px)
+  );
+  transition:
+    transform 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+/* data-active is on the card while it is active */
+.card[data-active] .pupil {
+  background: var(--mantine-primary-color-filled);
+}
+```
+
+The card writes its live state as CSS variables, so your CSS can follow the tilt with no callback: `--parallax-pointer-x` and `--parallax-pointer-y`, the pointer over the card from 0 to 100, and `--parallax-ratio-x` and `--parallax-ratio-y`, the rotation over the edge angle from −1 to 1, pointing toward the pointer (away from it with `invertRotation`). `data-active` is set on the card while it is active. The pupils above read the two ratios and change color with `data-active`.
+
+## Headless hook
+
+```tsx
+import { useParallax } from '@gfazioli/mantine-parallax';
+import { Box, Code, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const { ref, rotateX, rotateY, isActive, source, reducedMotion } = useParallax<HTMLDivElement>({
+    threshold: 24,
+    keyboardEnabled: true,
+  });
+
+  return (
+    <Stack align="center" gap="md" py="xl">
+      {/* The element that receives the input: it never tilts */}
+      <Box
+        ref={ref}
+        tabIndex={0}
+        aria-label="Tilting card. Use the arrow keys to tilt it, Escape to reset it."
+        w="100%"
+        maw={280}
+        // Under reduced motion the hook turns the input off: let the page scroll again
+        style={{ perspective: '800px', touchAction: reducedMotion ? 'auto' : 'none' }}
+      >
+        {/* The element that tilts */}
+        <Box
+          h={160}
+          p="xl"
+          bdrs="lg"
+          bg="var(--mantine-color-default)"
+          bd="1px solid var(--mantine-color-default-border)"
+          style={{
+            transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+            transition: `transform ${isActive ? 100 : 300}ms ease-out`,
+          }}
+        >
+          <Text fw={600}>Plain markup</Text>
+          <Text size="sm" c="dimmed" mt="xs">
+            Two boxes and the hook, no Parallax component.
+          </Text>
+        </Box>
+      </Box>
+      <Code>
+        rotateX {rotateX.toFixed(1)}° · rotateY {rotateY.toFixed(1)}° · source{' '}
+        {source ?? 'none'}
+      </Code>
+    </Stack>
+  );
+}
+```
+
+`useParallax` is the input model of `Parallax` as a hook, for your own markup: the pointer, touch, keys, gyroscope and window tracking, the spring and the callbacks. Put its `ref` on the element that receives the input and apply the rotation to an element inside it, as the demo does. Keyboard input needs that element to be focusable (`tabIndex={0}`). The hook does not set `touch-action`: set it on the element yourself, `'none'` or `'pan-y'`, so a drag does not scroll the page. In Safari the hook also starts the CSS transitions on that element and inside it, because Safari never advances one that changes on every frame: a transition on your own card is as smooth there as in the other browsers.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `threshold` | 40 | The full swing in degrees; the element turns ±threshold / 2 at its edges |
+| `maxRotation` | – | Clamps the rotation to this many degrees |
+| `invertRotation` | false | Tilts away from the pointer |
+| `resetOnLeave` | true | Returns to rest when the input ends |
+| `disabled` | false | Ignores every input |
+| `touchEnabled` | true | Tilts on a finger drag |
+| `gyroscopeEnabled` | false | Tilts with the device orientation; asks iOS 13+ for permission on the first tap |
+| `gyroscopeSensitivity` | 1 | Degrees of rotation per degree of device tilt |
+| `keyboardEnabled` | false | Arrow keys tilt, Escape resets; the element must be focusable |
+| `keyboardStep` | 5 | Degrees per arrow key press |
+| `springEffect` | false | Drives the rotation with a damped spring |
+| `springStiffness` | 150 | Spring stiffness |
+| `springDamping` | 12 | Spring damping |
+| `trackWindow` | false | Follows the pointer anywhere on the page: true or 'viewport', as on Parallax |
+| `reducedMotionFeedback` | false | Under reduced motion, inputs still set isActive while the rotation stays at rest |
+| `onRotationChange` | – | Called on every rotation update with rotateX, rotateY and isHovering |
+| `onHoverChange` | – | Called when the element becomes active or inactive, never on mount |
+
+| Return value | Description |
+| --- | --- |
+| `ref` | Ref callback for the element that receives the input |
+| `rotateX`, `rotateY` | The rotation in degrees |
+| `isActive` | True while an input drives the element: hover, touch, focus, keys, gyroscope or window tracking |
+| `isPointerOver` | True while the pointer is over the element |
+| `source` | The input that last drove the element: 'pointer', 'touch', 'gyroscope' or 'keyboard', null before the first |
+| `pointerX`, `pointerY` | The pointer position over the element, 0 to 100 (50 at rest) |
+| `reducedMotion` | True when the user prefers reduced motion |
+
+## Reduced motion
+
+`Parallax` follows `prefers-reduced-motion: reduce`: the card ignores the pointer, touch, keys and the gyroscope and drops its transitions, while a resting pose you drive yourself, from scroll for example, still applies. Set `reducedMotionFeedback` to keep a response that does not move: hover, touch and focus still make the card active, the glare fades in at a fixed spot and the shadow deepens in place, with no tilt, scale or shift. `onHoverChange` is called as usual.
+
+## Content parallax (legacy)
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Text, Title } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={300}>
+      <Parallax
+        contentParallax
+        contentParallaxDistance={0.3}
+        w={{ base: '100%', xs: 300 }}
+        h={200}
+        p="md"
+        radius="md"
+        bg="var(--mantine-color-default)"
+        bd="1px solid var(--mantine-color-default-border)"
+      >
+        <Title order={3}>Parallax</Title>
+        <Text c="dimmed" mt="sm">
+          Each child moves by its index: this text twice as far as the title.
+        </Text>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+`contentParallax` moves each direct child by its index: the first by `contentParallaxDistance` px per degree of rotation, the second by twice that, and so on. It clones the children, so it does not work with fragments or text. Prefer `Parallax.Layer`, which gives each layer its own depth.
+
+### Example: Complex
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Center, Text, Title } from '@mantine/core';
+function Demo() {
+  return (
+    <Center w="100%" h={300}>
+      <Parallax
+        lightEffect
+        lightIntensity={0.1}
+        lightColor="rgba(255, 255, 255, .5)"
+        backgroundParallax
+        contentParallax
+        contentParallaxDistance={0.3}
+        w={{ base: '100%', xs: 400 }}
+        h={200}
+        p="md"
+        radius={16}
+        lightMotion="transform"
+        style={{ '--parallax-light-rest-opacity': 0 }}
+        bd="1px solid var(--mantine-color-default-border)"
+        backgroundImage="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-1.png"
+      >
+        <Title order={3} c="white">
+          Parallax
+        </Title>
+        <Text c="white" fw="bold" mt="sm">
+          Amazing parallax effect component. Hover to see the effect.
+        </Text>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+A background image with its own parallax, a light and content parallax on one card.
+
+### Example: Hand-made shadow
+
+```tsx
+import { Parallax } from '@gfazioli/mantine-parallax';
+import { Box, Center, Paper, Text, Title } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center w="100%" h={320}>
+      <Parallax contentParallax contentParallaxDistance={0.8} p="xl" radius="lg" bg="blue">
+        {/* The first child moves less than the panel above it and reads as its shadow */}
+        <Box
+          pos="absolute"
+          w={{ base: 220, xs: 280 }}
+          h={180}
+          bdrs="lg"
+          bg="var(--mantine-color-dark-9)"
+          opacity={0.5}
+          style={{ boxShadow: 'var(--mantine-shadow-xl)' }}
+        />
+        <Paper w={{ base: 220, xs: 280 }} h={180} radius="lg" p="md">
+          <Title order={3}>Parallax</Title>
+          <Text c="dimmed" mt="xs">
+            A hand-made shadow: the panel moves twice as far as the box under
+            it.
+          </Text>
+        </Paper>
+      </Parallax>
+    </Center>
+  );
+}
+```
+
+With `contentParallax`, a dark box as the first child moves half as far as the panel above it and reads as its shadow.
+
+## Props
+
+### Parallax props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `backgroundImage` | `string` | - | The URL of the background image. |
+| `backgroundParallax` | `boolean` | `false` | If true, enables parallax effect on the background. |
+| `backgroundParallaxThreshold` | `number` | `1` | The threshold value for triggering the background parallax effect. |
+| `children` | `React.ReactNode` | - | The content to be rendered inside the parallax component. |
+| `contentParallax` | `boolean` | `false` | If true, enables the parallax effect. |
+| `contentParallaxDistance` | `number` | `0` | The distance value for the parallax effect. Only effective when `contentParallax` is true. |
+| `disabled` | `boolean` | `false` | If true, disables the parallax component. |
+| `enterTransitionDuration` | `number` | - | The duration in milliseconds of the first move after the card becomes active, so a pointer entering near an edge does not snap the card to the edge angle; then the move duration takes over. No effect with `springEffect`. Try 250. |
+| `glareColor` | `MantineColor` | - | The color of the glare highlight. Unset, the band uses `'rgba(255, 255, 255, 0.4)'` and the spot and sheen use white (their strength is `glareMaxOpacity`). |
+| `glareEffect` | `boolean` | `false` | If true, enables a glare reflection effect that follows the cursor. |
+| `glareMaxOpacity` | `number` | `0.4` | The maximum opacity of the glare effect (0 to 1). |
+| `glareOverlay` | `boolean` | `true` | If true, renders the glare on top of the content. If false, renders behind. |
+| `glareSize` | `number` | `30` | The size of the glare as a percentage (0 to 100): the band's width; the spot's radius at half strength, as a percentage of the card's shorter side; the sheen's width, about that percentage of the card's width. |
+| `glareType` | `"band" \| "spot" \| "sheen"` | `'band'` | The shape of the glare. `'band'` is a band through the centre that turns with the pointer; `'spot'` is a radial highlight that follows the pointer; `'sheen'` is a narrow highlight at a fixed angle that slides with the rotation. `'spot'` and `'sheen'` move on the compositor. |
+| `gyroscopeEnabled` | `boolean` | `false` | If true, enables gyroscope-based rotation on mobile devices using the DeviceOrientation API. On iOS 13+, permission will be requested on the first user interaction (tap/click). When active, the card tilts based on physical device orientation. |
+| `gyroscopeSensitivity` | `number` | `1` | The sensitivity multiplier for gyroscope rotation. Higher values produce more rotation for the same device tilt. |
+| `hoverScale` | `number` | `1` | The scale factor applied when hovering. Set to 1 for no scaling. |
+| `hoverTransitionDuration` | `number` | - | The duration in milliseconds of the moves while the card is active (card, layers, `contentParallax` children, `lightMotion="transform"` and the `spot` and `sheen` glare). `0` follows the pointer with no transition. Defaults to a third of `transitionDuration`. |
+| `initialPerspective` | `string \| number` | `1000` | The perspective at rest: a number of px (10000 or more turns it off) or any CSS value. |
+| `initialRotationX` | `number` | `0` | The initial rotation X of the parallax component. |
+| `initialRotationY` | `number` | `0` | The initial rotation Y of the parallax component. |
+| `initialRotationZ` | `number` | `0` | The initial rotation Z of the parallax component. |
+| `initialSkewX` | `number` | `0` | The initial skew X of the parallax component. |
+| `initialSkewY` | `number` | `0` | The initial skew Y of the parallax component. |
+| `invertRotation` | `boolean` | `false` | If true, inverts the rotation direction (card tilts away from the cursor). |
+| `keyboardEnabled` | `boolean` | `false` | If true, enables keyboard interaction (arrow keys to tilt, Escape to reset). Makes the card's wrapper focusable and adds ARIA attributes; style its focus through the `wrapper` selector. |
+| `keyboardLabel` | `string` | `'Interactive parallax card. Use arrow keys to tilt, Escape to reset.'` | The accessible name of the focusable wrapper when `keyboardEnabled` is set. |
+| `keyboardRoleDescription` | `string` | `'parallax card'` | The `aria-roledescription` of the focusable wrapper when `keyboardEnabled` is set. |
+| `keyboardStep` | `number` | `5` | The number of degrees the card rotates per arrow key press. Only effective when `keyboardEnabled` is true. |
+| `lightColor` | `MantineColor` | `'rgba(255, 255, 255, .1)'` | The color of the light effect. |
+| `lightEffect` | `boolean` | `false` | If true, applies a light effect to the parallax content. |
+| `lightGradientAngle` | `number` | `0` | The angle of the light gradient. Only effective when `lightGradientType` is `'linear'`. |
+| `lightGradientType` | `"radial" \| "linear"` | `'radial'` | The type of gradient for the light effect. |
+| `lightIntensity` | `number` | `0.2` | The intensity of the light effect. |
+| `lightMotion` | `"background" \| "transform"` | `'background'` | How the light follows the pointer. `'background'` redraws its gradient at the pointer on every frame; `'transform'` draws it once and moves it on the compositor, so it glides back to the centre on leave, or fades out in place with `--parallax-light-rest-opacity: 0`. In `'transform'` the radial keeps one size instead of growing toward the corners. In `'background'` the light jumps back to the centre on leave, as before 4.1.0. |
+| `lightOverlay` | `boolean` | `false` | If true, draws the light above the content; if false, behind it. |
+| `lightSize` | `number` | `50` | The size of the light effect. |
+| `maxRotation` | `number` | - | Clamps the rotation to a maximum degree value: the card stops turning in the outer part of its surface, while `threshold` scales the whole swing. |
+| `onHoverChange` | `(isHovering: boolean) => void` | - | Called when the card becomes active or inactive: pointer enter and leave on the untilted wrapper, touch, keyboard focus and blur, the gyroscope, window tracking. Not called on mount. Prefer it to `onMouseEnter` / `onMouseLeave`, which land on the tilting card. |
+| `onRotationChange` | `(values: { rotateX: number; rotateY: number; isHovering: boolean; }) => void` | - | Callback fired whenever the rotation changes. Receives the current rotation values and hover state. |
+| `perspective` | `string \| number` | `1000` | The perspective while the card is active: a number of px (10000 or more turns it off) or any CSS value, such as `'40rem'`, `'50vw'` or `'var(--card-perspective)'`. |
+| `radius` | `MantineRadius \| number` | - | Border radius of the parallax card. Supports Mantine theme values ('xs', 'sm', 'md', 'lg', 'xl'), CSS strings, or numbers. |
+| `reducedMotionFeedback` | `boolean` | `false` | Under `prefers-reduced-motion: reduce`, lets hover, touch and focus still answer without moving anything: the glare fades in at a fixed spot and the shadow deepens in place. |
+| `resetOnLeave` | `boolean` | `true` | If true, resets rotation to initial values when mouse/touch leaves. If false, keeps the last rotation position. |
+| `shadowBlur` | `number` | `30` | The blur radius of the dynamic shadow in pixels. |
+| `shadowColor` | `MantineColor` | `'rgba(0, 0, 0, 0.4)'` | The color of the dynamic shadow. Supports any Mantine color value (e.g., 'dark.4', 'blue', 'rgba(0,0,0,0.4)'). With `shadowElevation`, the default is a color per color scheme. |
+| `shadowEffect` | `boolean` | `false` | If true, enables a dynamic shadow that moves opposite to the card rotation. |
+| `shadowElevation` | `number` | `0` | How high the card floats, in px. With a value, `shadowEffect` draws a shadow below the card, plus a small ambient shadow, that follows the rotation and deepens while active, with colors that read in both color schemes. `0` keeps the single shadow around the card. |
+| `shadowOffset` | `number` | `0.8` | The multiplier for the shadow offset relative to rotation. Higher values make the shadow move further. |
+| `springDamping` | `number` | `12` | The damping coefficient of the spring. Higher values reduce oscillation. Only effective when `springEffect` is true. |
+| `springEffect` | `boolean` | `false` | If true, enables spring-based physics animation instead of CSS transitions. Produces more natural, physically-based movement with overshoot and oscillation. |
+| `springStiffness` | `number` | `150` | The stiffness of the spring (tension). Higher values produce a snappier response. Only effective when `springEffect` is true. |
+| `threshold` | `number` | `40` | The full swing of the tilt in degrees: the card turns ±threshold / 2 at its edges (40 tilts 20° at the edge). |
+| `touchAction` | `TouchAction` | `'none'` | The `touch-action` of the card while touch is enabled. `'none'` lets a drag in any direction tilt the card; `'pan-y'` lets a vertical swipe that starts on the card scroll the page. |
+| `touchEnabled` | `boolean` | `true` | If true, enables touch interactions on mobile devices. |
+| `trackWindow` | `boolean \| "viewport"` | `false` | Follows the pointer anywhere on the page, not only over the card. `true` measures the pointer against the card's size and holds the edge angle beyond it, as Mantine's Tilt does; `'viewport'` measures it against half the viewport, so the card turns gradually across the page. While tracking, light and glare follow the pointer, `hoverScale` applies only over the card, and the card returns to rest when the pointer leaves the window (with `resetOnLeave`). |
+| `transitionDuration` | `number` | `300` | The duration in milliseconds of the return to rest. |
+| `transitionEasing` | `string` | `'ease-out'` | The easing function for the transition. |
+
+### ParallaxLayer props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `React.ReactNode` | - | The content to be rendered inside the layer. |
+| `depth` | `number` | `1` | The depth multiplier for this layer's parallax movement. Higher values result in more movement. |
+| `shift` | `number` | - | The distance in px the layer travels at the card's edge when `depth` is 1, whatever the `threshold`: the layer moves `depth × shift` px at the edge and no further. Without it, the layer moves `depth` px per degree of rotation. |
+| `z` | `number` | `0` | Lifts the layer out of the card's plane by this many px (`translateZ`), so it floats in front of the card as it tilts. Perspective alone already moves it toward the pointer: pair it with `depth={0}` unless it should travel further. Such a layer cannot be clipped by the card: `overflow`, `opacity`, `filter` or `mask` on an element between them flattens it. |
+
+## Styles API reference
+
+### Parallax Styles API reference
+
+**Parallax selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| wrapper | `.mantine-Parallax-wrapper` | Untilted wrapper that receives the pointer, touch and keyboard (the focusable element with keyboardEnabled) |
+| root | `.mantine-Parallax-root` | The tilting card, inside the wrapper |
+| content | `.mantine-Parallax-content` | Wrapper of the children |
+| light | `.mantine-Parallax-light` | Light effect |
+| glare | `.mantine-Parallax-glare` | Glare reflection effect |
+| layer | `.mantine-Parallax-layer` | Parallax.Layer |
+
+**Parallax CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--parallax-radius` | Controls `border-radius` of the parallax card |
+| root | `--parallax-transition-duration` | Duration of the return to rest, from `transitionDuration` |
+| root | `--parallax-transition-easing` | Easing of the transitions, from `transitionEasing` |
+| root | `--parallax-glare-color` | Color of the spot and sheen glare, from `glareColor` |
+| root | `--parallax-glare-opacity` | Opacity of the spot and sheen glare while active, from `glareMaxOpacity` |
+| root | `--parallax-glare-size` | Size of the spot and sheen glare, from `glareSize` |
+| root | `--parallax-glare-blend-mode` | `mix-blend-mode` of the spot and sheen glare, e.g. `soft-light` or `plus-lighter` on photos |
+| root | `--parallax-shadow-color` | Key shadow color with `shadowElevation`, from `shadowColor` or a color per color scheme |
+| root | `--parallax-shadow-ambient` | Ambient shadow color with `shadowElevation`, per color scheme |
+| root | `--parallax-light-rest-opacity` | Opacity of the light at rest, `1` by default; `0` hides it until the card is active |
+| light | `--parallax-light-gradient` | The light’s gradient with `lightMotion="transform"` |
+| light | `--parallax-light-dir-x` | Horizontal direction of a linear light with `lightMotion="transform"` |
+| light | `--parallax-light-dir-y` | Vertical direction of a linear light with `lightMotion="transform"` |
+
+**Parallax data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-active` | While the card is active (hover, touch, focus, keys, gyroscope, window tracking) | - |
+| root | `data-light` | `lightEffect` is set | - |
+| root | `data-glare` | `glareEffect` is set | - |
+| root | `data-shadow` | `shadowEffect` is set | - |
+| root | `data-disabled` | `disabled` is set | - |
+| root | `data-track-window` | `trackWindow` is set | - |
+| light | `data-motion` | - | `background` or `transform`, from `lightMotion` |
+| light | `data-type` | - | `radial` or `linear`, from `lightGradientType` |
+| glare | `data-type` | - | `band`, `spot` or `sheen`, from `glareType` |
